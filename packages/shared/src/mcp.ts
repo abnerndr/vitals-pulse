@@ -50,7 +50,8 @@ const dateRangeSchema = z
 /**
  * Either compare Mobile vs Desktop of one URL (mode "strategies", itemId or url required) or two
  * date ranges (mode "periods"). In "periods" mode itemId/url are optional: omitting both means a
- * project-wide comparison (spec 4.2, tool 4).
+ * project-wide comparison (spec 4.2, tool 4); when itemId/url is given, the comparison is scoped
+ * to that item.
  */
 export const compareArgsSchema = z.discriminatedUnion('mode', [
   z
@@ -62,10 +63,7 @@ export const compareArgsSchema = z.discriminatedUnion('mode', [
       ...periodArgs,
     })
     .superRefine(refineCustomPeriod)
-    .refine((v) => v.itemId !== undefined || v.url !== undefined, {
-      message: 'Provide itemId or url',
-      path: ['itemId'],
-    }),
+    .refine(hasItemRef, itemRefIssue),
   z.object({
     mode: z.literal('periods'),
     ...projectScope,
