@@ -6,6 +6,5 @@
     "types": ["node"],
     "declaration": false
   },
-  "include": ["src"],
-  "exclude": ["src/shared-check.ts"]
+  "include": ["src"]
 }
