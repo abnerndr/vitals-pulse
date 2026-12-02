@@ -60,7 +60,7 @@ try {
   step('admin login lands on / with admin menu items');
   await shot(page, 'dashboard-shell');
 
-  await page.getByRole('button', { name: 'Criar projeto' }).click();
+  await page.getByTitle('Criar projeto').click(); // sidebar `+` (the dashboard has other create buttons)
   await page.getByLabel('Nome do projeto').waitFor();
   await page.getByLabel('Nome do projeto').fill('x');
   await page.getByRole('button', { name: 'Criar projeto' }).last().click();
