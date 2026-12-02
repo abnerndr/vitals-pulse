@@ -1,0 +1,89 @@
+import { z } from 'zod';
+import { idSchema } from './common.js';
+import {
+  itemStatusSchema,
+  roleSchema,
+  runStatusSchema,
+  runStrategySchema,
+  strategySchema,
+  triggerTypeSchema,
+} from './enums.js';
+
+const dateTime = z.string(); // ISO string over the wire
+const score = z.number().int().min(0).max(100).nullable();
+
+export const userResponseSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  email: z.string(),
+  role: roleSchema,
+  isActive: z.boolean(),
+  lastLoginAt: dateTime.nullable(),
+  createdAt: dateTime,
+  updatedAt: dateTime,
+});
+export type UserResponse = z.infer<typeof userResponseSchema>;
+
+export const projectResponseSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  slug: z.string(),
+  description: z.string().nullable(),
+  createdById: idSchema,
+  createdAt: dateTime,
+  updatedAt: dateTime,
+});
+export type ProjectResponse = z.infer<typeof projectResponseSchema>;
+
+export const itemResponseSchema = z.object({
+  id: idSchema,
+  projectId: idSchema,
+  label: z.string(),
+  url: z.string(),
+  strategy: strategySchema,
+  cronExpression: z.string(),
+  scheduleSummary: z.string().nullable(),
+  timezone: z.string(),
+  isActive: z.boolean(),
+  lastRunAt: dateTime.nullable(),
+  nextRunAt: dateTime.nullable(),
+  lastStatus: itemStatusSchema.nullable(),
+  createdAt: dateTime,
+  updatedAt: dateTime,
+});
+export type ItemResponse = z.infer<typeof itemResponseSchema>;
+
+export const opportunitySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  displayValue: z.string().nullable().optional(),
+  savingsMs: z.number().nullable().optional(),
+  savingsBytes: z.number().nullable().optional(),
+});
+export type Opportunity = z.infer<typeof opportunitySchema>;
+
+export const runResponseSchema = z.object({
+  id: idSchema,
+  itemId: idSchema,
+  projectId: idSchema,
+  strategy: runStrategySchema,
+  triggerType: triggerTypeSchema,
+  status: runStatusSchema,
+  errorMessage: z.string().nullable(),
+  performanceScore: score,
+  accessibilityScore: score,
+  bestPracticesScore: score,
+  seoScore: score,
+  lcpMs: z.number().nullable(),
+  inpMs: z.number().nullable(),
+  cls: z.number().nullable(),
+  fcpMs: z.number().nullable(),
+  ttfbMs: z.number().nullable(),
+  speedIndexMs: z.number().nullable(),
+  tbtMs: z.number().nullable(),
+  cruxOverallCategory: z.string().nullable(),
+  opportunities: z.array(opportunitySchema).nullable(),
+  durationMs: z.number().nullable(),
+  executedAt: dateTime,
+});
+export type RunResponse = z.infer<typeof runResponseSchema>;
