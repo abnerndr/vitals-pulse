@@ -7,6 +7,10 @@ const projectScope = {
   projectSlug: z.string().trim().min(1).max(80).optional(),
 };
 
+const hasItemRef = (v: { itemId?: string | undefined; url?: string | undefined }) =>
+  v.itemId !== undefined || v.url !== undefined;
+const itemRefIssue = { message: 'Provide itemId or url', path: ['itemId'] };
+
 const periodArgs = {
   period: periodSchema.default('30d'),
   startDate: periodFields.startDate,
@@ -30,10 +34,7 @@ export const getItemHistoryArgsSchema = z
     strategy: metricsStrategySchema.default('all'),
   })
   .superRefine(refineCustomPeriod)
-  .refine((v) => v.itemId !== undefined || v.url !== undefined, {
-    message: 'Provide itemId or url',
-    path: ['itemId'],
-  });
+  .refine(hasItemRef, itemRefIssue);
 export type GetItemHistoryArgs = z.infer<typeof getItemHistoryArgsSchema>;
 
 export const WEB_VITALS = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB'] as const;
@@ -47,7 +48,9 @@ const dateRangeSchema = z
   });
 
 /**
- * Either compare Mobile vs Desktop of one URL (mode "strategies") or two date ranges (mode "periods").
+ * Either compare Mobile vs Desktop of one URL (mode "strategies", itemId or url required) or two
+ * date ranges (mode "periods"). In "periods" mode itemId/url are optional: omitting both means a
+ * project-wide comparison (spec 4.2, tool 4).
  */
 export const compareArgsSchema = z.discriminatedUnion('mode', [
   z

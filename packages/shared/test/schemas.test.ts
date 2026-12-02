@@ -112,6 +112,18 @@ describe('mcp args', () => {
     expect(getItemHistoryArgsSchema.safeParse({ url: 'https://a.com' }).success).toBe(true);
     expect(getItemHistoryArgsSchema.safeParse({ url: 'ftp://a.com' }).success).toBe(false);
   });
+  it('compare periods without itemId/url is a valid project-wide comparison', () => {
+    const range = (s: string, e: string) => ({ startDate: s, endDate: e });
+    const r = compareArgsSchema.safeParse({
+      mode: 'periods',
+      baseline: range('2026-01-01', '2026-01-07'),
+      current: range('2026-01-08', '2026-01-14'),
+    });
+    expect(r.success).toBe(true);
+  });
+  it('compare strategies without itemId/url is rejected', () => {
+    expect(compareArgsSchema.safeParse({ mode: 'strategies', period: '7d' }).success).toBe(false);
+  });
   it('compare: strategies and periods modes', () => {
     expect(compareArgsSchema.safeParse({ mode: 'strategies', itemId: 'i' }).success).toBe(true);
     expect(compareArgsSchema.safeParse({ mode: 'strategies' }).success).toBe(false);

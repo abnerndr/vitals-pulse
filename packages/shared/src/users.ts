@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { emailSchema } from './common.js';
 import { roleSchema } from './enums.js';
 
 const nameSchema = z.string().trim().min(2).max(120);
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 export const passwordSchema = z.string().min(8).max(200);
 
 export const createUserSchema = z.object({

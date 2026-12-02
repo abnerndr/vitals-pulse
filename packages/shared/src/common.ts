@@ -41,3 +41,5 @@ export const slugSchema = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase letters, digits and single hyphens');
 
 export const idSchema = z.string().min(1);
+
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
