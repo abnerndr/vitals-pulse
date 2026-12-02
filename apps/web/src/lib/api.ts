@@ -1,7 +1,8 @@
 import axios, { AxiosError } from 'axios';
 
 export interface ApiIssue {
-  path?: (string | number)[];
+  /** The API sends a joined string ('url', 'a.b'); arrays are tolerated. */
+  path?: string | (string | number)[];
   message: string;
   [key: string]: unknown;
 }
@@ -29,6 +30,15 @@ export const api = axios.create({
 
 // 401 on these must not trigger a redirect (wrong credentials / session probe).
 const NO_REDIRECT_PATHS = ['/api/auth/login', '/api/auth/me'];
+
+/** First top-level field named by the validation issues ('a.b' -> 'a'), if any. */
+export function issueFieldName(issues: ApiIssue[]): string | undefined {
+  for (const { path } of issues) {
+    const head = String(Array.isArray(path) ? (path[0] ?? '') : (path ?? '')).split('.')[0];
+    if (head) return head;
+  }
+  return undefined;
+}
 
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;

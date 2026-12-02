@@ -384,12 +384,13 @@ describe('sweepStaleRunning', () => {
       });
     const a = await mk('RUNNING');
     const b = await mk('SUCCESS');
+    const before = Date.now();
     expect(await sweepStaleRunning()).toBe(1);
-    expect((await prisma.monitoredItem.findUniqueOrThrow({ where: { id: a.id } })).lastStatus).toBe(
-      'ERROR',
-    );
-    expect((await prisma.monitoredItem.findUniqueOrThrow({ where: { id: b.id } })).lastStatus).toBe(
-      'SUCCESS',
-    );
+    const swept = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: a.id } });
+    expect(swept.lastStatus).toBe('ERROR');
+    expect(swept.lastRunAt!.getTime()).toBeGreaterThanOrEqual(before);
+    const untouched = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: b.id } });
+    expect(untouched.lastStatus).toBe('SUCCESS');
+    expect(untouched.lastRunAt).toBeNull();
   });
 });

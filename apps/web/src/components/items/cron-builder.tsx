@@ -59,6 +59,8 @@ export function CronBuilder({
 }: CronBuilderProps) {
   const uid = useId();
   const [state, setState] = useState<BuilderState>(() => parseCron(initialExpression));
+  // Last state of every mode the user visited: returning to a mode restores its values.
+  const [memory, setMemory] = useState<Partial<Record<BuilderMode, BuilderState>>>({});
   const built = buildCron(state);
   // In advanced mode the typed text is previewed even when the local syntax check fails,
   // so the backend validation message reaches the user.
@@ -99,7 +101,11 @@ export function CronBuilder({
       <RadioGroup.Root
         aria-label="Frequência"
         value={state.mode}
-        onValueChange={(v) => update(switchMode(state, v as BuilderMode))}
+        onValueChange={(v) => {
+          const mode = v as BuilderMode;
+          setMemory({ ...memory, [state.mode]: state });
+          update(memory[mode] ?? switchMode(state, mode));
+        }}
         className="flex flex-wrap gap-1.5"
       >
         {MODES.map((m) => (

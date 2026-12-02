@@ -31,7 +31,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
-import { normalizeError } from '@/lib/api';
+import { issueFieldName, normalizeError } from '@/lib/api';
 import { useCreateItem, useUpdateItem } from '@/lib/queries/items';
 import { CronBuilder } from './cron-builder';
 
@@ -118,7 +118,7 @@ function ItemFormBody({
   function onServerError(error: unknown) {
     const { message, issues } = normalizeError(error);
     // Prefer the field named by the validation issues; fall back to message heuristics.
-    const issuePath = issues.find((i) => i.path?.length)?.path?.[0];
+    const issuePath = issueFieldName(issues);
     const field = FIELDS.find((f) => f === issuePath);
     if (field) {
       setError(field, { type: 'issue', message });

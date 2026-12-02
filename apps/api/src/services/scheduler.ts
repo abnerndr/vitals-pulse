@@ -126,7 +126,8 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
 export async function sweepStaleRunning(): Promise<number> {
   const { count } = await prisma.monitoredItem.updateMany({
     where: { lastStatus: 'RUNNING' },
-    data: { lastStatus: 'ERROR' },
+    // lastRunAt moves too, so open pages (which wait for it to change) see the run as finished.
+    data: { lastStatus: 'ERROR', lastRunAt: new Date() },
   });
   return count;
 }
