@@ -148,8 +148,8 @@ export async function preflightPorts() {
   }
 }
 
+/** Ports are checked first by run.mjs (preflightPorts), before the database/build work. */
 export async function startStack() {
-  await preflightPorts();
   psiMock = await startPsiMock({ port: cfg.psiPort, delay: 1000, quiet: true });
   run('node', ['dist-seed/prisma/seed.js'], { cwd: join(ROOT, 'apps/api'), env: apiEnv() });
   spawnService('api', 'node', ['dist/server.js'], join(ROOT, 'apps/api'), apiEnv(), apiLog);

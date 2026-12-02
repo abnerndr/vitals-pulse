@@ -79,6 +79,8 @@ export function UsageSkeleton() {
   );
 }
 
+const TODAY_NOTE = 'Dia em America/Sao_Paulo; a cota do Google zera à meia-noite do Pacífico.';
+
 function Kpis({ data }: { data: UsageResponse }) {
   const { psi, mcp, today, dailyLimit } = data;
   const rate = successRatio(psi);
@@ -112,7 +114,14 @@ function Kpis({ data }: { data: UsageResponse }) {
       <Kpi
         icon={Gauge}
         label="Hoje vs limite diário"
-        caption={`${formatPercent(todayRatio)} da cota de ${formatNumber(dailyLimit)}/dia`}
+        caption={
+          <span title={TODAY_NOTE} data-testid="usage-today-note">
+            {`${formatPercent(todayRatio)} da cota de ${formatNumber(dailyLimit)}/dia`}
+            <span className="block">
+              Dia em America/Sao_Paulo; a cota do Google zera à meia-noite do Pacífico
+            </span>
+          </span>
+        }
       >
         {formatNumber(today)}
         <span className="text-muted-foreground text-base font-normal">
@@ -208,7 +217,7 @@ function ByTokenTable({ rows }: { rows: UsageResponse['mcp']['byToken'] }) {
               {rows.map((r) => (
                 <TableRow key={r.tokenId}>
                   <TableCell className="font-medium whitespace-nowrap">{r.tokenName}</TableCell>
-                  <TableCell className="font-mono text-xs">{r.tokenPrefix}…</TableCell>
+                  <TableCell className="font-mono text-xs">{r.tokenPrefix}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
                     {formatNumber(r.count)}
                   </TableCell>

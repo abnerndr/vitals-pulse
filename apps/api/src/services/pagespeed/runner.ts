@@ -108,21 +108,60 @@ export function createRunner(deps: RunnerDeps) {
     }
   }
 
-  /** Item lookup (404), SSRF check (400) and lock keys. */
-  async function loadItem(itemId: string) {
+  /** Item lookup (404) and the strategies to run. */
+  async function findItem(itemId: string) {
     const item = await prisma.monitoredItem.findUnique({ where: { id: itemId } });
     if (!item) throw new HttpError(404, 'Item não encontrado');
-    const safeUrl = (await assertPublicHttpUrl(item.url, { lookup: deps.lookup })).href;
     const strategies: RunStrategy[] =
       item.strategy === 'BOTH' ? ['MOBILE', 'DESKTOP'] : [item.strategy];
-    const keys = strategies.map((s) => `${item.id}:${s}`);
-    return { item, safeUrl, strategies, keys };
+    return { item, strategies };
+  }
+
+  /** Safe pt-BR message stored when a scheduled run is blocked by the URL pre-check. */
+  function precheckMessage(err: HttpError): string {
+    return err.message.startsWith('URL aponta')
+      ? 'A URL aponta para um endereço privado ou não permitido'
+      : err.message;
+  }
+
+  /**
+   * A scheduled run that fails the SSRF/DNS pre-check leaves a trace (one ERROR run per strategy and
+   * lastStatus=ERROR) instead of silently doing nothing. No Google call and no usage log: no quota used.
+   */
+  async function recordPrecheckFailure(
+    item: { id: string; projectId: string },
+    strategies: RunStrategy[],
+    err: HttpError,
+  ): Promise<PagespeedRun[]> {
+    const executedAt = new Date();
+    const runs: PagespeedRun[] = [];
+    for (const strategy of strategies) {
+      runs.push(
+        await prisma.pagespeedRun.create({
+          data: {
+            itemId: item.id,
+            projectId: item.projectId,
+            strategy,
+            triggerType: 'CRON',
+            executedAt,
+            status: 'ERROR',
+            errorMessage: precheckMessage(err),
+            durationMs: 0,
+          },
+        }),
+      );
+    }
+    await prisma.monitoredItem.update({
+      where: { id: item.id },
+      data: { lastStatus: 'ERROR', lastRunAt: executedAt },
+    });
+    return runs;
   }
 
   const isLocked = (keys: string[]) => keys.some((k) => running.has(k));
 
   /**
-   * Starts a run: loads the item (404), SSRF-checks it (400), takes the lock (409) and persists
+   * Starts a run: loads the item (404), SSRF-checks it (400; for CRON recorded as ERROR runs instead), takes the lock (409) and persists
    * lastStatus=RUNNING, then resolves with `done` (the run itself, still in flight). Callers that
    * answer before the run finishes (manual run, 202) await `begin` and attach a catch to `done`.
    * Google failures are recorded as ERROR runs, never thrown; `done` rejects only on unexpected
@@ -132,7 +171,17 @@ export function createRunner(deps: RunnerDeps) {
     itemId: string,
     opts: RunOptions,
   ): Promise<{ done: Promise<PagespeedRun[]> }> {
-    const { item, safeUrl, strategies, keys } = await loadItem(itemId);
+    const { item, strategies } = await findItem(itemId);
+    let safeUrl: string;
+    try {
+      safeUrl = (await assertPublicHttpUrl(item.url, { lookup: deps.lookup })).href;
+    } catch (e) {
+      if (opts.trigger === 'CRON' && e instanceof HttpError && e.statusCode === 400) {
+        return { done: recordPrecheckFailure(item, strategies, e) };
+      }
+      throw e;
+    }
+    const keys = strategies.map((s) => `${item.id}:${s}`);
     if (isLocked(keys)) throw new HttpError(409, 'Execução já em andamento');
     keys.forEach((k) => running.add(k));
     const release = () => keys.forEach((k) => running.delete(k));

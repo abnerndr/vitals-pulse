@@ -93,3 +93,19 @@ export function nextRuns(expression: string, timezone: string, count: number): D
 export function isSchedulable(expression: string): boolean {
   return cron.validate(expression);
 }
+
+/** Minimum allowed gap between two consecutive runs of a schedule. */
+export const MIN_CRON_INTERVAL_MINUTES = 15;
+
+/**
+ * True when the next ~5 consecutive runs are all at least MIN_CRON_INTERVAL_MINUTES apart
+ * (authoritative server-side check; sparse schedules with fewer runs ahead trivially pass).
+ */
+export function meetsMinInterval(expression: string, timezone: string): boolean {
+  const runs = nextRuns(expression, timezone, 6);
+  for (let i = 1; i < runs.length; i++) {
+    const gapMs = runs[i]!.getTime() - runs[i - 1]!.getTime();
+    if (gapMs < MIN_CRON_INTERVAL_MINUTES * 60_000) return false;
+  }
+  return true;
+}

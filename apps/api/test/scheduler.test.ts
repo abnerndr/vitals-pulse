@@ -2,6 +2,8 @@ import cron from 'node-cron';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../src/lib/http-error.js';
 import { prisma } from '../src/lib/prisma.js';
+import { createPsiClient } from '../src/services/pagespeed/client.js';
+import { createRunner } from '../src/services/pagespeed/runner.js';
 import { createScheduler } from '../src/services/scheduler.js';
 import { createUser, resetAll } from './support/helpers.js';
 
@@ -127,5 +129,29 @@ describe('CronScheduler', () => {
     await running;
     const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
     expect(row.nextRunAt).toBeNull();
+  });
+
+  it('a tick whose URL fails the SSRF pre-check records ERROR runs and keeps the job', async () => {
+    const item = await seed();
+    const runner = createRunner({
+      client: createPsiClient({ timeoutMs: 1000, logger: { warn() {} } }),
+      maxConcurrency: 1,
+      lookup: async () => [{ address: '192.168.1.5', family: 4 }],
+    });
+    const real = createScheduler({ runItem: runner.runItem, logger: quiet });
+    try {
+      real.upsert(spec(item.id));
+      await real.getJob(item.id)!.execute();
+      const runs = await prisma.pagespeedRun.findMany({ where: { itemId: item.id } });
+      expect(runs).toHaveLength(2);
+      expect(runs.every((r) => r.status === 'ERROR' && r.triggerType === 'CRON')).toBe(true);
+      const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
+      expect(row.lastStatus).toBe('ERROR');
+      expect(row.nextRunAt).not.toBeNull();
+      expect(quiet.error).not.toHaveBeenCalled();
+      expect(real.has(item.id)).toBe(true);
+    } finally {
+      real.stopAll();
+    }
   });
 });

@@ -130,6 +130,15 @@ describe('items API', () => {
       expect(scheduler.size).toBe(0);
     });
 
+    it('400 when consecutive runs are less than 15 minutes apart', async () => {
+      for (const cronExpression of ['* * * * *', '*/5 * * * *', '0,10 * * * *']) {
+        const { res } = await create({ cronExpression });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('O intervalo mínimo entre execuções é de 15 minutos');
+      }
+      expect((await create({ cronExpression: '*/15 * * * *' })).res.statusCode).toBe(201);
+    });
+
     it('400 on invalid cron or timezone; 404 on unknown project', async () => {
       expect((await create({ cronExpression: '99 * * * *' })).res.statusCode).toBe(400);
       expect((await create({ cronExpression: 'not cron' })).res.statusCode).toBe(400);
@@ -202,6 +211,11 @@ describe('items API', () => {
 
     it('400 on invalid cron / SSRF url / empty body; 404 unknown', async () => {
       const { item } = await create();
+      const tooFast = await call('PATCH', `/api/items/${item.id}`, {
+        cronExpression: '*/10 * * * *',
+      });
+      expect(tooFast.statusCode).toBe(400);
+      expect(tooFast.json().error).toContain('15 minutos');
       expect(
         (await call('PATCH', `/api/items/${item.id}`, { cronExpression: '99 * * * *' })).statusCode,
       ).toBe(400);
@@ -349,6 +363,16 @@ describe('items API', () => {
       expect(body.summary).toBe('Seg, Qua, Sex às 08:30 (America/Sao_Paulo)');
       expect(body.nextRuns).toHaveLength(3);
       expect(new Date(body.nextRuns[0]).toISOString()).toBe(body.nextRuns[0]);
+    });
+
+    it('rejects schedules with runs less than 15 minutes apart (valid:false)', async () => {
+      const res = await preview('*/5 * * * *');
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({
+        valid: false,
+        error: 'O intervalo mínimo entre execuções é de 15 minutos',
+      });
+      expect((await preview('*/15 * * * *')).statusCode).toBe(200);
     });
 
     it('honours the timezone and rejects invalid input with 400 + message', async () => {

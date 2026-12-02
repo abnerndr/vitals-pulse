@@ -5,18 +5,24 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3333),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  WEB_ORIGIN: z.url(),
-  // Empty string (as in a blank .env line) means "no Domain attribute".
-  // false | true | hop count (e.g. "1"); passed to Fastify trustProxy.
+  // Normalized to a bare origin (no trailing slash/path), like MCP_ALLOWED_ORIGINS.
+  WEB_ORIGIN: z.url().transform((v) => new URL(v).origin),
+  // false | true | positive hop count (e.g. "1"); passed to Fastify trustProxy. Anything else is an error.
   TRUST_PROXY: z
     .string()
     .optional()
-    .transform((v): boolean | number => {
-      if (!v || v === 'false') return false;
-      if (v === 'true') return true;
-      const n = Number(v);
-      return Number.isInteger(n) && n >= 0 ? n : false;
+    .transform((v, ctx): boolean | number => {
+      const raw = v?.trim();
+      if (!raw || raw === 'false') return false;
+      if (raw === 'true') return true;
+      if (/^\d+$/.test(raw) && Number(raw) >= 1) return Number(raw);
+      ctx.addIssue({
+        code: 'custom',
+        message: `invalid value "${raw}" (use true, false or a positive hop count such as 1)`,
+      });
+      return z.NEVER;
     }),
+  // Empty string (as in a blank .env line) means "no Domain attribute".
   COOKIE_DOMAIN: z
     .string()
     .optional()

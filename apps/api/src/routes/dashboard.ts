@@ -1,4 +1,4 @@
-import { statsQuerySchema } from '@vitalspulse/shared';
+import { statsQuerySchema, type GlobalDashboard } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../lib/prisma.js';
 import { getDayBounds, lastPerformanceByProject, logsPerDay, runsPerDay } from '../lib/stats.js';
@@ -73,6 +73,6 @@ export const dashboardRoutes: FastifyPluginAsync = async (app) => {
       })),
       // R5: user details only for ADMIN.
       ...(isAdmin ? { activeUsers } : {}),
-    };
+    } satisfies GlobalDashboard;
   });
 };

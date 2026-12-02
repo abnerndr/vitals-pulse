@@ -73,17 +73,25 @@ export async function logsPerDay(
     GROUP BY 1`);
 }
 
-/** Mean performanceScore of each item's latest SUCCESS run (any strategy), per project. */
+/**
+ * Mean performance score per project: one score per item, taken from its latest SUCCESS run of
+ * each strategy; MOBILE wins when present (Lighthouse's conservative score), DESKTOP is the
+ * fallback. (A plain "latest run" would always be DESKTOP for BOTH items, which run MOBILE first.)
+ */
 export async function lastPerformanceByProject(projectId?: string): Promise<Map<string, number>> {
   const scope = projectId ? Prisma.sql`AND "projectId" = ${projectId}` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ projectId: string; avg: number }[]>(Prisma.sql`
     SELECT "projectId", ROUND(AVG("performanceScore"))::int AS avg
     FROM (
       SELECT DISTINCT ON ("itemId") "projectId", "performanceScore"
-      FROM pagespeed_runs
-      WHERE status = 'SUCCESS' AND "performanceScore" IS NOT NULL ${scope}
-      ORDER BY "itemId", "executedAt" DESC
-    ) latest
+      FROM (
+        SELECT DISTINCT ON ("itemId", strategy) "itemId", "projectId", strategy, "performanceScore"
+        FROM pagespeed_runs
+        WHERE status = 'SUCCESS' AND "performanceScore" IS NOT NULL ${scope}
+        ORDER BY "itemId", strategy, "executedAt" DESC
+      ) per_strategy
+      ORDER BY "itemId", (strategy::text = 'MOBILE') DESC
+    ) preferred
     GROUP BY "projectId"`);
   return new Map(rows.map((r) => [r.projectId, r.avg]));
 }

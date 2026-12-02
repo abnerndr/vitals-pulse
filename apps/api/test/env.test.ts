@@ -54,6 +54,22 @@ describe('production hardening', () => {
     expect(loadEnv({ ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
     expect(loadEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
   });
+  it('rejects an invalid TRUST_PROXY (only true, false or a positive integer)', () => {
+    expect(loadEnv({ ...base, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(loadEnv({ ...base, TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);
+    for (const bad of ['yes', '0', '-1', '1.5', 'TRUE', '10.0.0.1']) {
+      expect(() => loadEnv({ ...base, TRUST_PROXY: bad })).toThrow(/TRUST_PROXY/);
+    }
+  });
+  it('normalizes WEB_ORIGIN to a bare origin', () => {
+    expect(loadEnv({ ...base, WEB_ORIGIN: 'https://App.example.com/' }).WEB_ORIGIN).toBe(
+      'https://app.example.com',
+    );
+    expect(loadEnv({ ...base, WEB_ORIGIN: 'http://localhost:3000/some/path?x=1' }).WEB_ORIGIN).toBe(
+      'http://localhost:3000',
+    );
+    expect(() => loadEnv({ ...base, WEB_ORIGIN: 'nope' })).toThrow(/WEB_ORIGIN/);
+  });
   it('parses MCP_ALLOWED_ORIGINS as a normalized comma list (default empty)', () => {
     expect(loadEnv(base).MCP_ALLOWED_ORIGINS).toEqual([]);
     expect(loadEnv({ ...base, MCP_ALLOWED_ORIGINS: '' }).MCP_ALLOWED_ORIGINS).toEqual([]);

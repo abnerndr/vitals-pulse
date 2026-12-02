@@ -45,8 +45,9 @@ services:
       # @ : / ? # % would break the connection string.
       DATABASE_URL: postgresql://${POSTGRES_USER:-vitalspulse}:${POSTGRES_PASSWORD}@vitalspulse-db:5432/${POSTGRES_DB:-vitalspulse}?schema=public
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (openssl rand -base64 48)}
-      # Behind Traefik: needed so the login rate limiter sees the real client IP.
-      TRUST_PROXY: ${TRUST_PROXY:-true}
+      # Behind Traefik: needed so the login rate limiter sees the real client IP. Use the hop count
+      # (1 = only Traefik is trusted); `true` would trust any X-Forwarded-For and let a client spoof its IP.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       # REQUIRED: parent domain of the web and api hosts (e.g. .seudominio.com). Without it the
       # session cookie is host-only on the api host and the web (proxy.ts) never sees it -> login loop.
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:?COOKIE_DOMAIN is required, e.g. .seudominio.com}

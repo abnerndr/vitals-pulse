@@ -228,7 +228,7 @@ describe('dashboard/global and usage', () => {
     ]);
     expect(body.mcp.byProject).toEqual([{ projectSlug: 'site', count: 3 }]);
     expect(body.mcp.byToken).toEqual([
-      { tokenId: token.id, tokenName: 'Cursor', tokenPrefix: 'vps_live_ab', count: 3 },
+      { tokenId: token.id, tokenName: 'Cursor', tokenPrefix: 'vps_live_ab…', count: 3 },
     ]);
   });
 });

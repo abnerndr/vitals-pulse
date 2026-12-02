@@ -207,6 +207,42 @@ describe('projects API', () => {
     expect((await call('DELETE', '/api/projects/doomed', adminCookie)).statusCode).toBe(404);
   });
 
+  it('lastPerformanceAvg prefers each item latest MOBILE score and falls back to DESKTOP', async () => {
+    const proj = (await call('POST', '/api/projects', adminCookie, { name: 'Mix' })).json().project;
+    const mk = (label: string) =>
+      prisma.monitoredItem.create({
+        data: {
+          projectId: proj.id,
+          label,
+          url: `https://${label}.example.com`,
+          cronExpression: '0 8 * * *',
+          scheduleSummary: 's',
+        },
+      });
+    const both = await mk('both');
+    const desktopOnly = await mk('desk');
+    const run = (itemId: string, strategy: 'MOBILE' | 'DESKTOP', score: number, minsAgo: number) =>
+      prisma.pagespeedRun.create({
+        data: {
+          itemId,
+          projectId: proj.id,
+          strategy,
+          triggerType: 'CRON',
+          status: 'SUCCESS',
+          performanceScore: score,
+          executedAt: new Date(Date.now() - minsAgo * 60_000),
+        },
+      });
+    await run(both.id, 'MOBILE', 20, 120); // old mobile, superseded
+    await run(both.id, 'MOBILE', 60, 30); // latest mobile: wins
+    await run(both.id, 'DESKTOP', 95, 29); // newer desktop: ignored while mobile exists
+    await run(desktopOnly.id, 'DESKTOP', 80, 10); // fallback
+    const detail = (await call('GET', `/api/projects/${proj.slug}`, adminCookie)).json().project;
+    expect(detail.lastPerformanceAvg).toBe(70); // (60 + 80) / 2
+    const list = (await call('GET', '/api/projects', adminCookie)).json().projects;
+    expect(list.find((p: { slug: string }) => p.slug === proj.slug).lastPerformanceAvg).toBe(70);
+  });
+
   it('lists ordered by name with itemsCount and lastPerformanceAvg of each item latest SUCCESS run', async () => {
     const zeta = (await call('POST', '/api/projects', adminCookie, { name: 'Zeta' })).json()
       .project;

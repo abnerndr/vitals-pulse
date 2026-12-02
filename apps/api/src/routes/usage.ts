@@ -1,4 +1,4 @@
-import { statsQuerySchema } from '@vitalspulse/shared';
+import { statsQuerySchema, type UsageResponse } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../lib/prisma.js';
 import { getDayBounds, logsPerDay } from '../lib/stats.js';
@@ -99,7 +99,7 @@ export const usageRoutes: FastifyPluginAsync = async (app) => {
                   {
                     tokenId: t.id,
                     tokenName: t.name,
-                    tokenPrefix: t.tokenPrefix,
+                    tokenPrefix: `${t.tokenPrefix}…`, // masked like GET /api/tokens
                     count: r._count._all,
                   },
                 ]
@@ -108,7 +108,7 @@ export const usageRoutes: FastifyPluginAsync = async (app) => {
         },
         dailyLimit: PSI_DAILY_LIMIT,
         today: psiToday,
-      };
+      } satisfies UsageResponse;
     },
   );
 };

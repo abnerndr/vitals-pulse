@@ -52,7 +52,7 @@ nas obrigatórias: o deploy falha cedo, com mensagem clara, se alguma faltar.
 | `GOOGLE_PSI_API_KEY`    |  Não   | `AIza...`                              | Sem chave, a Google aplica uma cota compartilhada muito pequena (erros 429).                        |
 | `PSI_MAX_CONCURRENCY`   |  Não   | `2` (1 a 10)                           | Execuções PSI simultâneas.                                                                          |
 | `PSI_REQUEST_TIMEOUT_MS`|  Não   | `60000`                                | Timeout por chamada ao PSI.                                                                         |
-| `TRUST_PROXY`           |  Não   | `true`                                 | Já `true` no compose (atrás do Traefik). Necessário para o rate limit do login ver o IP real.       |
+| `TRUST_PROXY`           |  Não   | `1`                                    | Já `1` no compose (um proxy: o Traefik). Use o número de saltos, não `true`: `true` confia em qualquer `X-Forwarded-For` e permite forjar o IP (burlando o rate limit do login). Aceita `true`, `false` ou inteiro positivo; outro valor impede a API de iniciar. |
 | `COOKIE_DOMAIN`         |  Sim   | `.seudominio.com`                      | Domínio pai de web e API (veja o aviso abaixo).                                                     |
 | `MCP_ALLOWED_ORIGINS`   |  Não   | vazio                                  | Lista (vírgula) de Origins de **navegador** aceitas em `/mcp`. Vazio = só clientes sem `Origin`.    |
 
@@ -159,7 +159,7 @@ Agende o `pg_dump` (cron do servidor ou *Schedules* do Dokploy) e copie os arqui
 | Erro de CORS no navegador | `WEB_ORIGIN` não bate exatamente com a origem (esquema, host, porta, sem barra final) | Ajuste `WEB_ORIGIN` e redeploy da API |
 | Muitos `429` ao coletar | Cota PSI esgotada (sem `GOOGLE_PSI_API_KEY`, ou concorrência alta) | Configure a chave ([guia](./google-pagespeed-setup.md)) e/ou reduza `PSI_MAX_CONCURRENCY` |
 | Cliente MCP recebe `403` | Requisição com cabeçalho `Origin` fora de `MCP_ALLOWED_ORIGINS` (clientes de navegador) | Adicione a origem em `MCP_ALLOWED_ORIGINS`; clientes CLI/desktop sem `Origin` não precisam. Veja [mcp-integration.md](./mcp-integration.md) |
-| Rate limit do login atinge todos os usuários | `TRUST_PROXY` falso: a API vê o IP do Traefik | Mantenha `TRUST_PROXY=true` |
+| Rate limit do login atinge todos os usuários | `TRUST_PROXY` falso: a API vê o IP do Traefik | Mantenha `TRUST_PROXY=1` (um salto: o Traefik) |
 | Web chama a URL errada da API | `NEXT_PUBLIC_API_URL` é fixada no build | Corrija a variável e faça redeploy (rebuild) |
 | Crons rodando em duplicidade | `api` com mais de uma réplica | Volte para 1 réplica |
 

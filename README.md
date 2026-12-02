@@ -9,9 +9,9 @@ acompanha notas e CWV em dashboards com filtros de período e consulta o histór
 
 - **Dashboard global** e **dashboard por projeto** (gauges de Performance/Acessibilidade/Boas Práticas/SEO,
   cards de LCP/INP/CLS/FCP/TTFB, evolução temporal e comparação entre URLs), com filtros de 7 dias, 30 dias,
-  3 meses, intervalo personalizado e estratégia (Mobile/Desktop).
+  3 meses, 6 meses, 12 meses, intervalo personalizado e estratégia (Mobile/Desktop).
 - **Itens monitorados**: URL + estratégia + agendamento em cron (construtor visual: diário, semanal, intervalo
-  ou expressão avançada), histórico de coletas e oportunidades do Lighthouse.
+  ou expressão avançada; intervalo mínimo de 15 minutos entre execuções), histórico de coletas e oportunidades do Lighthouse.
 - **MCP remoto** (`POST /mcp`, Streamable HTTP) com 4 tools de leitura, escopo por projeto via Secret Token.
 - **Usuários e papéis** (`ADMIN` / `MEMBER`), tokens MCP, uso e cotas do Google PSI.
 

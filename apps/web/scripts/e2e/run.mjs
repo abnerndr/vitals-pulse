@@ -16,6 +16,7 @@ import {
   buildLog,
   cfg,
   prepareDatabase,
+  preflightPorts,
   startStack,
   stopStack,
   webLog,
@@ -146,6 +147,7 @@ process.on('uncaughtException', (e) => {
 });
 try {
   console.log('> preparing database, building, starting stack');
+  await preflightPorts(); // fail fast, before any database or build work
   await prepareDatabase();
   build({ skip: process.env.E2E_SKIP_BUILD === '1' });
   await startStack();

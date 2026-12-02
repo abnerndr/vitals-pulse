@@ -29,17 +29,21 @@ export function useLogout() {
   const queryClient = useQueryClient();
   const router = useRouter();
   return useMutation({
+    // One retry on failure. If it still fails the session cookie is still valid, so navigating to
+    // /login would bounce straight back (proxy.ts): stay on the page and tell the user instead.
     mutationFn: async () => {
-      await api.post('/api/auth/logout');
+      try {
+        await api.post('/api/auth/logout');
+      } catch {
+        await api.post('/api/auth/logout');
+      }
     },
-    onError: () => {
-      toast.error(
-        'Não foi possível encerrar a sessão no servidor. Você foi desconectado localmente.',
-      );
-    },
-    onSettled: () => {
+    onSuccess: () => {
       queryClient.clear();
       router.replace('/login');
+    },
+    onError: () => {
+      toast.error('Não foi possível encerrar a sessão. Tente novamente.');
     },
   });
 }

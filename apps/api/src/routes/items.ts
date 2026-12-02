@@ -10,6 +10,8 @@ import {
   refineCustomPeriod,
   updateItemSchema,
   type CronPreview,
+  type ItemRunsResponse,
+  type ManualRunResponse,
   type Opportunity,
   type RunResponse,
 } from '@vitalspulse/shared';
@@ -23,7 +25,12 @@ import { parseWith } from '../lib/validate.js';
 import type { Runner } from '../services/pagespeed/runner.js';
 import { withLatestRuns } from '../services/items.js';
 import { resolveRange } from '../services/metrics.js';
-import { isSchedulable, nextRuns, summarizeCron } from '../services/schedule-summary.js';
+import {
+  isSchedulable,
+  meetsMinInterval,
+  nextRuns,
+  summarizeCron,
+} from '../services/schedule-summary.js';
 import type { CronScheduler } from '../services/scheduler.js';
 
 export interface ItemRoutesOptions {
@@ -64,12 +71,15 @@ function toRun(r: PagespeedRun): RunResponse {
   };
 }
 
-/** Validates cron (shared syntax + node-cron) and timezone; throws HttpError 400 when invalid. */
+/** Validates cron (shared syntax + node-cron), timezone and the 15-minute minimum interval; throws HttpError 400 when invalid. */
 function checkSchedule(expression: string, timezone: string): void {
   if (!isValidCron(expression) || !isSchedulable(expression)) {
     throw new HttpError(400, 'Expressão cron inválida');
   }
   if (!isValidTimezone(timezone)) throw new HttpError(400, 'Fuso horário inválido');
+  if (!meetsMinInterval(expression, timezone)) {
+    throw new HttpError(400, 'O intervalo mínimo entre execuções é de 15 minutos');
+  }
 }
 
 const runsQuerySchema = z
@@ -182,7 +192,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
     done.catch((err: unknown) => {
       request.log.error({ err, itemId }, 'manual run failed in background');
     });
-    return reply.code(202).send({ status: 'RUNNING' });
+    return reply.code(202).send({ status: 'RUNNING' } satisfies ManualRunResponse);
   });
 
   app.get<{ Params: { id: string } }>('/api/items/:id/runs', auth, async (request) => {
@@ -200,7 +210,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
       orderBy: { executedAt: 'desc' },
       take: q.limit,
     });
-    return { runs: runs.map(toRun) };
+    return { runs: runs.map(toRun) } satisfies ItemRunsResponse;
   });
 
   // Used by the web cron builder: live preview and "modo avançado" backend validation.

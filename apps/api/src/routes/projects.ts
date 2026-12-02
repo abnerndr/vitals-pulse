@@ -1,6 +1,7 @@
 import {
   createProjectSchema,
   type ProjectDetail,
+  type ProjectSummary,
   slugSchema,
   updateProjectSchema,
 } from '@vitalspulse/shared';
@@ -84,7 +85,7 @@ export const projectRoutes: FastifyPluginAsync<{ scheduler?: CronScheduler | und
       lastPerformanceByProject(),
     ]);
     return {
-      projects: projects.map((p) => ({
+      projects: projects.map((p): ProjectSummary => ({
         id: p.id,
         name: p.name,
         slug: p.slug,

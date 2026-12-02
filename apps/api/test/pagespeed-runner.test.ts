@@ -195,6 +195,72 @@ describe('runner.runItem', () => {
     });
   });
 
+  describe('CRON pre-check failure leaves a trace', () => {
+    const cases: [string, Parameters<typeof createRunner>[0]['lookup'], string][] = [
+      [
+        'DNS failure',
+        async () => {
+          throw new Error('ENOTFOUND');
+        },
+        'Não foi possível resolver o host da URL',
+      ],
+      [
+        'private IP',
+        async () => [{ address: '10.0.0.7', family: 4 }],
+        'A URL aponta para um endereço privado ou não permitido',
+      ],
+    ];
+    for (const [name, lookup, message] of cases) {
+      it(`${name}: ERROR run per strategy, item ERROR, no Google call or usage log`, async () => {
+        const urls: URL[] = [];
+        const client = createPsiClient({
+          timeoutMs: 1000,
+          fetch: (async (u: string | URL | Request) => {
+            urls.push(new URL(String(u)));
+            return new Response(fixture);
+          }) as typeof fetch,
+          logger: { warn() {} },
+        });
+        const runner = createRunner({ client, maxConcurrency: 1, lookup });
+        const { item } = await seedItem();
+        const runs = await runner.runItem(item.id, { trigger: 'CRON' });
+        expect(runs.map((r) => r.strategy).sort()).toEqual(['DESKTOP', 'MOBILE']);
+        const rows = await prisma.pagespeedRun.findMany({ where: { itemId: item.id } });
+        expect(rows).toHaveLength(2);
+        expect(
+          rows.every(
+            (r) =>
+              r.status === 'ERROR' &&
+              r.triggerType === 'CRON' &&
+              r.durationMs === 0 &&
+              r.errorMessage === message,
+          ),
+        ).toBe(true);
+        const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
+        expect(row.lastStatus).toBe('ERROR');
+        expect(row.lastRunAt).not.toBeNull();
+        expect(urls).toHaveLength(0);
+        expect(await prisma.usageLog.count()).toBe(0);
+      });
+    }
+
+    it('single-strategy item records one run; MANUAL still throws 400 without state change', async () => {
+      const runner = createRunner({
+        client: createPsiClient({ timeoutMs: 1000, logger: { warn() {} } }),
+        maxConcurrency: 1,
+        lookup: async () => [{ address: '10.0.0.7', family: 4 }],
+      });
+      const { item } = await seedItem({ strategy: 'DESKTOP' });
+      await expect(runner.runItem(item.id, { trigger: 'MANUAL' })).rejects.toMatchObject({
+        statusCode: 400,
+      });
+      expect(await prisma.pagespeedRun.count()).toBe(0);
+      await runner.runItem(item.id, { trigger: 'CRON' });
+      const rows = await prisma.pagespeedRun.findMany();
+      expect(rows.map((r) => r.strategy)).toEqual(['DESKTOP']);
+    });
+  });
+
   it('404 for unknown item', async () => {
     const { runner } = makeRunner(() => new Response(fixture));
     await expect(runner.runItem('nope', { trigger: 'MANUAL' })).rejects.toMatchObject({

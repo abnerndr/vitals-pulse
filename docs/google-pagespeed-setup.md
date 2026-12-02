@@ -53,6 +53,10 @@ registra um aviso no log; espere erros `429` com frequência.
 - Cota gratuita padrão por chave: **25.000 requisições/dia**, além de limites por minuto (e por 100 segundos).
 - Cada tentativa HTTP (inclusive retentativas após `429`/`5xx`) consome cota e gera uma linha em
   `usage_logs`, visível na tela **Uso & Cotas** do VitalsPulse.
+- O contador **"hoje"** do VitalsPulse (Uso & Cotas e dashboard) usa o dia calendário em
+  `America/Sao_Paulo` (meia-noite de Brasília), enquanto a Google zera a cota diária à **meia-noite do
+  fuso do Pacífico** (America/Los_Angeles). Os dois "dias" não coincidem (várias horas de diferença),
+  então o contador é uma estimativa; para o valor oficial use o Console abaixo.
 - Para ver o consumo real: Console > **APIs e serviços > PageSpeed Insights API > Cotas e limites do sistema**
   (ou **Métricas**).
 - Para solicitar aumento: na mesma página de cotas, selecione a cota e clique em **Editar cotas** /

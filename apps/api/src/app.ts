@@ -64,6 +64,30 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });
+  // Same-site CSRF defence for state-changing /api requests (the SameSite=Lax cookie is also sent on
+  // same-site cross-origin POSTs, and body-less POSTs such as /run and /logout have no schema to
+  // fail): a browser always sends Origin on these, so a foreign Origin is rejected. Without Origin,
+  // Sec-Fetch-Site cross-site/same-site is rejected too. Non-browser clients (neither header) pass.
+  // /mcp (bearer token, own Origin allowlist) and /health are not under /api.
+  app.addHook('onRequest', async (request) => {
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) return;
+    if (!request.url.startsWith('/api/')) return;
+    const origin = request.headers.origin;
+    if (origin !== undefined) {
+      let normalized: string | undefined;
+      try {
+        normalized = new URL(origin).origin;
+      } catch {
+        normalized = undefined;
+      }
+      if (normalized !== env.WEB_ORIGIN) throw new HttpError(403, 'Origem não permitida');
+      return;
+    }
+    const site = request.headers['sec-fetch-site'];
+    if (site === 'cross-site' || site === 'same-site') {
+      throw new HttpError(403, 'Origem não permitida');
+    }
+  });
   // global:false => only routes that opt in via config.rateLimit are limited (login).
   await app.register(rateLimit, { global: false });
   await app.register(authPlugin, { env });
