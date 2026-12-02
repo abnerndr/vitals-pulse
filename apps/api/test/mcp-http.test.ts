@@ -135,6 +135,8 @@ describe('/mcp HTTP gates', () => {
       { origin: 'https://evil.example.com', authorization: `Bearer ${secret}` },
       { origin: 'http://localhost:3000', authorization: `Bearer ${secret}` }, // WEB_ORIGIN is not an MCP origin
       { origin: 'https://evil.example.com' },
+      { origin: 'null', authorization: `Bearer ${secret}` },
+      { origin: 'not a url', authorization: `Bearer ${secret}` },
     ]) {
       const res = await post(headers);
       expect(res.statusCode).toBe(403);
@@ -146,12 +148,31 @@ describe('/mcp HTTP gates', () => {
     for (const headers of [
       { authorization: `Bearer ${secret}` },
       { authorization: `Bearer ${secret}`, origin: ALLOWED_ORIGIN },
+      // Compared as a parsed origin: scheme/host case and the default port do not matter.
+      { authorization: `Bearer ${secret}`, origin: 'HTTPS://Inspector.Example.com:443' },
     ]) {
       const res = await post(headers);
       expect(res.statusCode).toBe(200);
       expect(res.headers['mcp-session-id']).toBeUndefined(); // stateless
       expect(res.body).toContain('"serverInfo"');
       expect(res.body).toContain('VitalsPulse');
+    }
+  });
+
+  it('rate limits POST /mcp per IP', async () => {
+    const limited = await buildApp({
+      logger: false,
+      mcpRateLimitMax: 2,
+      env: loadEnv({ ...process.env, MCP_ALLOWED_ORIGINS: ALLOWED_ORIGIN }),
+    });
+    try {
+      const send = () =>
+        limited.inject({ method: 'POST', url: '/mcp', headers: { authorization: 'Bearer x' } });
+      expect((await send()).statusCode).toBe(401);
+      expect((await send()).statusCode).toBe(401);
+      expect((await send()).statusCode).toBe(429);
+    } finally {
+      await limited.close();
     }
   });
 
@@ -225,7 +246,16 @@ describe('/mcp end-to-end with the SDK client (Streamable HTTP)', () => {
         'get_project_summary',
         'list_project_items',
       ]);
-      for (const t of tools) expect(t.inputSchema.type).toBe('object');
+      // Anthropic/OpenAI/Gemini tool APIs reject root unions: every schema is a plain object.
+      for (const t of tools) {
+        expect(t.inputSchema.type).toBe('object');
+        expect(t.inputSchema.properties).toBeTypeOf('object');
+        for (const k of ['oneOf', 'anyOf', 'allOf']) expect(t.inputSchema).not.toHaveProperty(k);
+      }
+      const compareSchema = tools.find((t) => t.name === 'compare_strategies_or_periods')!;
+      expect(Object.keys(compareSchema.inputSchema.properties ?? {})).toEqual(
+        expect.arrayContaining(['mode', 'itemId', 'url', 'period', 'baseline', 'current']),
+      );
       const summary = tools.find((t) => t.name === 'get_project_summary')!;
       expect(Object.keys(summary.inputSchema.properties ?? {})).toEqual(
         expect.arrayContaining(['projectName', 'projectSlug', 'period', 'strategy']),
@@ -309,7 +339,7 @@ describe('/mcp end-to-end with the SDK client (Streamable HTTP)', () => {
         arguments: { mode: 'strategies' }, // itemId or url required
       });
       expect(invalid.isError).toBe(true);
-      expect((invalid.content as { text: string }[])[0]!.text).toMatch(/itemId or url/);
+      expect((invalid.content as { text: string }[])[0]!.text).toMatch(/Informe itemId ou url/);
 
       const foreign = await client.callTool({
         name: 'get_item_history_and_diagnostics',

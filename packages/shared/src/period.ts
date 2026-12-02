@@ -16,7 +16,7 @@ export const isoDateSchema = z.string().refine(
     }
     return z.iso.datetime({ offset: true }).safeParse(value).success;
   },
-  { message: 'Expected an ISO date (YYYY-MM-DD) or ISO datetime' },
+  { message: 'Use uma data ISO (YYYY-MM-DD) ou data/hora ISO' },
 );
 
 export const periodFields = {
@@ -35,21 +35,21 @@ export function refineCustomPeriod(
     ctx.addIssue({
       code: 'custom',
       path: ['startDate'],
-      message: 'startDate is required for custom period',
+      message: 'startDate é obrigatório no período custom',
     });
   }
   if (!value.endDate) {
     ctx.addIssue({
       code: 'custom',
       path: ['endDate'],
-      message: 'endDate is required for custom period',
+      message: 'endDate é obrigatório no período custom',
     });
   }
   if (value.startDate && value.endDate && Date.parse(value.startDate) > Date.parse(value.endDate)) {
     ctx.addIssue({
       code: 'custom',
       path: ['endDate'],
-      message: 'startDate must be on or before endDate',
+      message: 'startDate deve ser anterior ou igual a endDate',
     });
   }
 }

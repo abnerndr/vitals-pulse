@@ -9,7 +9,8 @@ const projectScope = {
 
 const hasItemRef = (v: { itemId?: string | undefined; url?: string | undefined }) =>
   v.itemId !== undefined || v.url !== undefined;
-const itemRefIssue = { message: 'Provide itemId or url', path: ['itemId'] };
+// A factory, not a shared object: zod's .refine() normalizes (mutates) the params it receives.
+const itemRefIssue = () => ({ message: 'Informe itemId ou url', path: ['itemId'] });
 
 const periodArgs = {
   period: periodSchema.default('30d'),
@@ -34,7 +35,7 @@ export const getItemHistoryArgsSchema = z
     strategy: metricsStrategySchema.default('all'),
   })
   .superRefine(refineCustomPeriod)
-  .refine(hasItemRef, itemRefIssue);
+  .refine(hasItemRef, itemRefIssue());
 export type GetItemHistoryArgs = z.infer<typeof getItemHistoryArgsSchema>;
 
 export const WEB_VITALS = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB'] as const;
@@ -43,35 +44,43 @@ export const webVitalSchema = z.enum(WEB_VITALS);
 const dateRangeSchema = z
   .object({ startDate: periodFields.startDate.unwrap(), endDate: periodFields.endDate.unwrap() })
   .refine((r) => Date.parse(r.startDate) <= Date.parse(r.endDate), {
-    message: 'startDate must be on or before endDate',
+    message: 'startDate deve ser anterior ou igual a endDate',
     path: ['endDate'],
   });
 
+export const COMPARE_MODES = ['strategies', 'periods'] as const;
+
 /**
- * Either compare Mobile vs Desktop of one URL (mode "strategies", itemId or url required) or two
- * date ranges (mode "periods"). In "periods" mode itemId/url are optional: omitting both means a
- * project-wide comparison (spec 4.2, tool 4); when itemId/url is given, the comparison is scoped
- * to that item.
+ * One flat object (no root oneOf/anyOf: LLM tool APIs reject those), rules enforced per mode:
+ * - "strategies": Mobile vs Desktop of one URL; itemId or url required; period/startDate/endDate.
+ * - "periods": two date ranges, `baseline` and `current` required. itemId/url optional: omitting
+ *   both means a project-wide comparison (spec 4.2, tool 4); otherwise scoped to that item.
  */
-export const compareArgsSchema = z.discriminatedUnion('mode', [
-  z
-    .object({
-      mode: z.literal('strategies'),
-      ...projectScope,
-      itemId: idSchema.optional(),
-      url: httpUrlSchema.optional(),
-      ...periodArgs,
-    })
-    .superRefine(refineCustomPeriod)
-    .refine(hasItemRef, itemRefIssue),
-  z.object({
-    mode: z.literal('periods'),
+export const compareArgsSchema = z
+  .object({
+    mode: z.enum(COMPARE_MODES),
     ...projectScope,
     itemId: idSchema.optional(),
     url: httpUrlSchema.optional(),
+    ...periodArgs,
     strategy: metricsStrategySchema.default('all'),
-    baseline: dateRangeSchema,
-    current: dateRangeSchema,
-  }),
-]);
+    baseline: dateRangeSchema.optional(),
+    current: dateRangeSchema.optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.mode === 'strategies') {
+      refineCustomPeriod(v, ctx);
+      if (!hasItemRef(v)) ctx.addIssue({ code: 'custom', ...itemRefIssue() });
+      return;
+    }
+    for (const key of ['baseline', 'current'] as const) {
+      if (!v[key]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `Informe ${key} ({ startDate, endDate }) no modo periods`,
+        });
+      }
+    }
+  });
 export type CompareArgs = z.infer<typeof compareArgsSchema>;

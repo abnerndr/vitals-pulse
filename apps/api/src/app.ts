@@ -27,6 +27,8 @@ export interface BuildAppOptions {
   logger?: boolean;
   /** Max login attempts per IP per minute (R9). */
   loginRateLimitMax?: number;
+  /** Max POST /mcp requests per IP per minute (default 120). */
+  mcpRateLimitMax?: number;
   /** Cron registry kept in sync by the item routes; stopped on close. Omit in tests that do not need it. */
   scheduler?: CronScheduler;
   /** PageSpeed runner; defaults to the env-configured one (inject a mocked client in tests). */
@@ -95,7 +97,10 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(itemRoutes, { runner, scheduler: opts.scheduler, lookup: opts.lookup });
   await app.register(metricsRoutes);
   await app.register(tokenRoutes);
-  await app.register(mcpRoutes, { allowedOrigins: env.MCP_ALLOWED_ORIGINS });
+  await app.register(mcpRoutes, {
+    allowedOrigins: env.MCP_ALLOWED_ORIGINS,
+    rateLimitMax: opts.mcpRateLimitMax ?? 120,
+  });
 
   const { scheduler } = opts;
   if (scheduler) app.addHook('onClose', async () => scheduler.stopAll());

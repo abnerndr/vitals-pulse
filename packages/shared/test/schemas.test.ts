@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import {
   compareArgsSchema,
@@ -143,5 +144,46 @@ describe('mcp args', () => {
         current: range('2026-01-08', '2026-01-14'),
       }).success,
     ).toBe(false);
+  });
+  it('compare: per-mode rules on a single flat object', () => {
+    const range = (s: string, e: string) => ({ startDate: s, endDate: e });
+    const issues = (v: unknown) =>
+      compareArgsSchema.safeParse(v).error?.issues.map((i) => [i.path.join('.'), i.message]);
+    expect(issues({ mode: 'strategies' })).toEqual([['itemId', 'Informe itemId ou url']]);
+    expect(issues({ mode: 'strategies', itemId: 'i', period: 'custom' })).toEqual([
+      ['startDate', 'startDate é obrigatório no período custom'],
+      ['endDate', 'endDate é obrigatório no período custom'],
+    ]);
+    expect(issues({ mode: 'periods' })!.map(([p]) => p)).toEqual(['baseline', 'current']);
+    expect(
+      issues({ mode: 'periods', baseline: range('2026-01-01', '2026-01-07') })!.map(([p]) => p),
+    ).toEqual(['current']);
+    expect(issues({ mode: 'bogus', itemId: 'i' })!.map(([p]) => p)).toEqual(['mode']);
+    // strategies mode ignores (but still type-checks) baseline/current
+    expect(
+      compareArgsSchema.safeParse({
+        mode: 'strategies',
+        url: 'https://a.com',
+        baseline: range('2026-01-01', '2026-01-07'),
+      }).success,
+    ).toBe(true);
+  });
+  it('compare schema is a plain object (no root union) for LLM tool APIs', () => {
+    const json = z.toJSONSchema(compareArgsSchema, { io: 'input' }) as Record<string, unknown>;
+    expect(json.type).toBe('object');
+    expect(json).not.toHaveProperty('oneOf');
+    expect(json).not.toHaveProperty('anyOf');
+    expect(json).not.toHaveProperty('allOf');
+    expect(Object.keys(json.properties as object)).toEqual(
+      expect.arrayContaining([
+        'mode',
+        'itemId',
+        'url',
+        'period',
+        'strategy',
+        'baseline',
+        'current',
+      ]),
+    );
   });
 });

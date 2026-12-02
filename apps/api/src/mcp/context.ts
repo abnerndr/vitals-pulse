@@ -19,7 +19,7 @@ export class ToolError extends Error {
 
 /** Lowercase, accents stripped (NFD), trimmed, inner whitespace collapsed. */
 export function normalizeProjectName(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
 }
 
 /**
@@ -32,7 +32,9 @@ export function assertProjectScope(
 ): void {
   const { name, slug } = ctx.project;
   const matches = (v: string | undefined) =>
-    v === undefined || v === slug || normalizeProjectName(v) === normalizeProjectName(name);
+    v === undefined ||
+    v.trim().toLowerCase() === slug ||
+    normalizeProjectName(v) === normalizeProjectName(name);
   if (!matches(args.projectName) || !matches(args.projectSlug)) {
     throw new ToolError(403, `Este token só tem acesso ao projeto '${name}' (${slug}).`);
   }

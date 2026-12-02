@@ -152,7 +152,11 @@ sem dados voltam como `null` (nada é estimado).
 
 O servidor também envia **instruções** na inicialização orientando o agente a começar por
 `get_project_summary` ou `list_project_items` e a nunca inventar valores. Cada chamada de tool é
-registrada em **Usos** (`usage_logs`, origem `MCP_TOOL`).
+registrada em **Usos** (`usage_logs`, origem `MCP_TOOL`), inclusive as recusadas por permissão
+(`403`) ou item inexistente (`404`). Chamadas com argumentos inválidos (rejeitados pela validação do
+schema antes de a tool executar, ex.: `Informe itemId ou url`) voltam como erro da tool, mas **não**
+são contabilizadas em `usage_logs`. O endpoint aceita até **120 requisições por minuto por IP**
+(acima disso responde `429`).
 
 ## Prompt inicial sugerido
 
@@ -180,7 +184,8 @@ A resposta (JSON ou evento SSE `data: {...}`) deve conter `"serverInfo":{"name":
 
 | Sintoma | Causa | Como resolver |
 | :--- | :--- | :--- |
-| HTTP `401` `{"error":"Token inválido"}` (header `WWW-Authenticate: Bearer`) | Header ausente ou sem o prefixo `Bearer `, token digitado errado, **revogado** ou **expirado** | Confira o header exato `Authorization: Bearer vps_live_...`; verifique o status do token em **Tokens MCP** e gere um novo se necessário |
+| HTTP `401` `{"error":"Token inválido"}` (header `WWW-Authenticate: Bearer`). No cliente pode aparecer como falha de OAuth: tentativa de descoberta em `/.well-known/oauth-protected-resource` ou `/.well-known/oauth-authorization-server` com `404`, ou pedido de login no navegador | Header ausente ou sem o prefixo `Bearer `, token digitado errado, **revogado** ou **expirado**. Ao receber `401` + `WWW-Authenticate: Bearer`, vários clientes (e o `mcp-remote`) assumem que o servidor usa OAuth e tentam descobri-lo; o VitalsPulse não tem OAuth, daí os `404` | Confira o header exato `Authorization: Bearer vps_live_...` (e que a variável de ambiente foi de fato interpolada); verifique o status do token em **Tokens MCP** e gere um novo se necessário. Não configure OAuth no cliente |
+| HTTP `429` | Mais de 120 requisições por minuto do mesmo IP | Aguarde um minuto; evite loops de chamadas automáticas |
 | HTTP `403` `{"error":"Origin não permitida"}` | O cliente envia o header `Origin` (ex.: ferramenta rodando no navegador, como o MCP Inspector) e ele não está na allowlist | Adicione a origem exata (ex.: `http://localhost:6274`) em `MCP_ALLOWED_ORIGINS` no `.env` da API (lista separada por vírgulas) e reinicie. Clientes CLI/desktop sem `Origin` não são afetados |
 | Tool retorna erro `Este token só tem acesso ao projeto '<nome>' (<slug>).` | `projectName`/`projectSlug` informado não corresponde ao projeto do token | Use o nome/slug indicado na mensagem ou crie um token para o outro projeto |
 | Tool retorna `Item não encontrado neste projeto.` | `itemId`/`url` não pertence ao projeto do token | Chame `list_project_items` para obter os ids/URLs válidos |

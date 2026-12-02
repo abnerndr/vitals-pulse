@@ -1,6 +1,6 @@
 import type { CompareArgs, MetricsAverages } from '@vitalspulse/shared';
 import { averages, AVG_KEYS, resolveRange, type ResolvedRange } from '../../services/metrics.js';
-import { assertProjectScope, findProjectItem, type McpToolContext } from '../context.js';
+import { assertProjectScope, findProjectItem, ToolError, type McpToolContext } from '../context.js';
 import { HIGHER_IS_BETTER, METRIC_LABELS, WEB_VITAL_ORDER, type WebVital } from '../cwv.js';
 
 type Key = keyof MetricsAverages;
@@ -64,11 +64,14 @@ export async function compareStrategiesOrPeriods(ctx: McpToolContext, args: Comp
     };
   }
 
+  // mode "periods": the shared schema already requires both ranges (defensive re-check).
+  const { baseline: b, current: c } = args;
+  if (!b || !c) throw new ToolError(400, 'Informe baseline e current no modo periods.');
   const item =
     args.itemId !== undefined || args.url !== undefined ? await findProjectItem(ctx, args) : null;
   const [baselineRange, currentRange] = await Promise.all([
-    resolveRange('custom', args.baseline.startDate, args.baseline.endDate),
-    resolveRange('custom', args.current.startDate, args.current.endDate),
+    resolveRange('custom', b.startDate, b.endDate),
+    resolveRange('custom', c.startDate, c.endDate),
   ]);
   const at = (range: ResolvedRange) =>
     averages(pid, { range, strategy: args.strategy, itemId: item?.id }, range.start, range.end);

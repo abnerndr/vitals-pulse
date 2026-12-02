@@ -15,6 +15,8 @@ declare module 'fastify' {
 export interface McpRoutesOptions {
   /** Normalized browser Origins allowed on /mcp (env MCP_ALLOWED_ORIGINS). */
   allowedOrigins: string[];
+  /** Max POST /mcp requests per IP per minute. */
+  rateLimitMax: number;
 }
 
 const jsonRpcError = (code: number, message: string) => ({
@@ -28,7 +30,19 @@ const jsonRpcError = (code: number, message: string) => ({
  * McpServer + transport bound to the bearer token's project. Gates (plain HTTP errors, before any
  * MCP handling): Origin allowlist (R7: absent = CLI/desktop client, allowed) then the bearer token.
  */
-export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, { allowedOrigins }) => {
+export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (
+  app,
+  { allowedOrigins, rateLimitMax },
+) => {
+  // Compared as a parsed origin (case, default port); "null" or unparsable values are rejected.
+  const isAllowedOrigin = (origin: string) => {
+    try {
+      return allowedOrigins.includes(new URL(origin).origin);
+    } catch {
+      return false;
+    }
+  };
+
   // /mcp is not part of the web app's credentialed CORS (WEB_ORIGIN): only MCP_ALLOWED_ORIGINS get
   // CORS headers (no credentials), and with an empty list CORS is disabled for the route.
   const config = {
@@ -58,9 +72,10 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, { all
   // Reached only when the CORS hook did not answer a preflight itself.
   app.options('/mcp', { config }, methodNotAllowed);
 
-  app.post('/mcp', { config }, async (request, reply) => {
+  const postConfig = { ...config, rateLimit: { max: rateLimitMax, timeWindow: '1 minute' } };
+  app.post('/mcp', { config: postConfig }, async (request, reply) => {
     const { origin } = request.headers;
-    if (origin !== undefined && !allowedOrigins.includes(origin)) {
+    if (origin !== undefined && !isAllowedOrigin(origin)) {
       return reply.code(403).send({ error: 'Origin não permitida' });
     }
 
@@ -95,6 +110,8 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, { all
       if (!reply.raw.headersSent) {
         reply.raw.writeHead(500, { 'content-type': 'application/json' });
         reply.raw.end(JSON.stringify(jsonRpcError(-32603, 'Internal server error')));
+      } else {
+        reply.raw.end(); // ends the stream so 'close' fires and the server/transport are released
       }
     }
   });

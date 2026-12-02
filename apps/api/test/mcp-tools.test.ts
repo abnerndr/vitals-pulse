@@ -128,13 +128,18 @@ describe('project scope', () => {
     expect(() => assertProjectScope(ctx, { projectSlug: 'loja-sp' })).not.toThrow();
     expect(() => assertProjectScope(ctx, { projectName: 'loja virtual sao  PAULO' })).not.toThrow();
     expect(() => assertProjectScope(ctx, { projectName: 'loja-sp' })).not.toThrow();
+    expect(() => assertProjectScope(ctx, { projectSlug: ' Loja-SP ' })).not.toThrow();
+    // NFD-decomposed input (combining marks) matches too
+    expect(() =>
+      assertProjectScope(ctx, { projectName: 'Loja Virtual Sa\u0303o Paulo' }),
+    ).not.toThrow();
   });
 
   it('rejects another project with 403 and a message naming only the token project', () => {
     for (const args of [
       { projectName: 'Outro' },
       { projectSlug: 'outro' },
-      { projectSlug: 'Loja-SP' },
+      { projectSlug: 'loja_sp' },
     ]) {
       try {
         assertProjectScope(ctx, args);
