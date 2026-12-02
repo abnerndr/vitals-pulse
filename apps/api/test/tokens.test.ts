@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { HttpError } from '../src/lib/http-error.js';
 import { prisma } from '../src/lib/prisma.js';
-import { authenticateBearer, generateToken, hashToken } from '../src/lib/tokens.js';
+import { authenticateBearer, generateToken, hashToken, tokenStatus } from '../src/lib/tokens.js';
 import { createUser, loginCookie, makeApp, resetAll } from './support/helpers.js';
 
 describe('token helpers', () => {
@@ -106,6 +106,15 @@ describe('tokens API', () => {
     expect(t.token).toBeUndefined();
   });
 
+  it('POST sends Cache-Control: no-store', async () => {
+    const res = await call('POST', '/api/tokens', adminCookie, { projectId, name: 'x' });
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it('GET rejects an empty projectId with 400', async () => {
+    expect((await call('GET', '/api/tokens?projectId=', adminCookie)).statusCode).toBe(400);
+  });
+
   it('GET filters by projectId', async () => {
     await create();
     const other = await prisma.project.create({
@@ -177,19 +186,80 @@ describe('tokens API', () => {
       return (err as HttpError).message;
     };
 
-    it('accepts a valid token, returns project and updates lastUsedAt', async () => {
+    it('accepts a valid token, returns project, no hash, and sets lastUsedAt', async () => {
       const created = await create();
       const result = await authenticateBearer(`Bearer ${created.token}`);
+      await result.lastUsedUpdate;
       expect(result.project).toEqual({ id: projectId, name: 'Loja', slug: 'loja' });
-      expect(result.token.id).toBe(created.id);
-      // fire-and-forget update: poll briefly
-      let lastUsedAt: Date | null = null;
-      for (let i = 0; i < 40 && !lastUsedAt; i++) {
-        await new Promise((r) => setTimeout(r, 25));
-        lastUsedAt = (await prisma.secretToken.findUniqueOrThrow({ where: { id: created.id } }))
-          .lastUsedAt;
+      expect(Object.keys(result.token).sort()).toEqual(
+        ['createdById', 'expiresAt', 'id', 'name', 'projectId', 'tokenPrefix'].sort(),
+      );
+      expect(JSON.stringify(result)).not.toContain(hashToken(created.token));
+      const row = await prisma.secretToken.findUniqueOrThrow({ where: { id: created.id } });
+      expect(row.lastUsedAt).not.toBeNull();
+    });
+
+    it('throttles lastUsedAt to one write per minute', async () => {
+      const created = await create();
+      await (
+        await authenticateBearer(`Bearer ${created.token}`)
+      ).lastUsedUpdate;
+      const first = (await prisma.secretToken.findUniqueOrThrow({ where: { id: created.id } }))
+        .lastUsedAt;
+      await (
+        await authenticateBearer(`Bearer ${created.token}`)
+      ).lastUsedUpdate;
+      const second = (await prisma.secretToken.findUniqueOrThrow({ where: { id: created.id } }))
+        .lastUsedAt;
+      expect(second).toEqual(first);
+      const old = new Date(Date.now() - 120_000);
+      await prisma.secretToken.update({ where: { id: created.id }, data: { lastUsedAt: old } });
+      await (
+        await authenticateBearer(`Bearer ${created.token}`)
+      ).lastUsedUpdate;
+      const third = (await prisma.secretToken.findUniqueOrThrow({ where: { id: created.id } }))
+        .lastUsedAt;
+      expect(third!.getTime()).toBeGreaterThan(old.getTime());
+    });
+
+    it('reports lastUsedAt write failures to the injected logger', async () => {
+      const created = await create();
+      const errors: unknown[] = [];
+      // vi.spyOn restore breaks Prisma's delegate; swap the (writable) property by hand instead.
+      const real = prisma.secretToken;
+      const client = prisma as unknown as { secretToken: unknown };
+      client.secretToken = {
+        findUnique: real.findUnique.bind(real),
+        updateMany: () => Promise.reject(new Error('db down')),
+      };
+      const result = await authenticateBearer(`Bearer ${created.token}`, {
+        log: { error: (o) => errors.push(o) },
+      });
+      await result.lastUsedUpdate;
+      client.secretToken = real;
+      expect(errors).toHaveLength(1);
+    });
+
+    it('parses the scheme case-insensitively, tolerates extra spaces, rejects extra parts', async () => {
+      const { token } = await create();
+      for (const h of [
+        `bearer ${token}`,
+        `BEARER ${token}`,
+        `Bearer   ${token}`,
+        `Bearer ${token} `,
+      ]) {
+        expect((await authenticateBearer(h)).project.id).toBe(projectId);
       }
-      expect(lastUsedAt).not.toBeNull();
+      await reject(`Bearer ${token} extra`);
+      await reject(`Bearer a ${token}`);
+      await reject(`Bearer`);
+    });
+
+    it('treats expiresAt === now as expired', () => {
+      expect(tokenStatus({ revokedAt: null, expiresAt: new Date() })).toBe('expired');
+      expect(tokenStatus({ revokedAt: null, expiresAt: new Date(Date.now() + 60_000) })).toBe(
+        'active',
+      );
     });
 
     it('rejects revoked, expired, unknown, malformed and missing with the same message', async () => {

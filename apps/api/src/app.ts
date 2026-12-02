@@ -37,7 +37,16 @@ export interface BuildAppOptions {
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   const env = opts.env ?? loadEnv();
   const serverOptions: FastifyServerOptions = {
-    logger: opts.logger ?? env.NODE_ENV !== 'test',
+    // Never log credentials (session cookie, MCP bearer token).
+    logger:
+      (opts.logger ?? env.NODE_ENV !== 'test')
+        ? {
+            redact: {
+              paths: ['req.headers.authorization', 'req.headers.cookie'],
+              censor: '[redacted]',
+            },
+          }
+        : false,
     // Fastify accepts a hop count at runtime; its typings omit number.
     trustProxy: env.TRUST_PROXY as FastifyServerOptions['trustProxy'],
   };

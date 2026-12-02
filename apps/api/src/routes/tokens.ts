@@ -1,5 +1,6 @@
-import { createTokenSchema, type TokenResponse } from '@vitalspulse/shared';
+import { createTokenSchema, idSchema, type TokenResponse } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
+import type { Prisma } from '../generated/prisma/client.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { generateToken, hashToken, TOKEN_PREFIX_LENGTH, tokenStatus } from '../lib/tokens.js';
@@ -19,17 +20,7 @@ const select = {
   createdBy: { select: { id: true, name: true } },
 } as const;
 
-type Row = {
-  id: string;
-  name: string;
-  tokenPrefix: string;
-  createdAt: Date;
-  expiresAt: Date | null;
-  revokedAt: Date | null;
-  lastUsedAt: Date | null;
-  project: { id: string; name: string; slug: string };
-  createdBy: { id: string; name: string };
-};
+type Row = Prisma.SecretTokenGetPayload<{ select: typeof select }>;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
@@ -54,7 +45,10 @@ export const tokenRoutes: FastifyPluginAsync = async (app) => {
   const adminOnly = { preHandler: [app.requireAuth, requireRole('ADMIN')] };
 
   app.get<{ Querystring: { projectId?: string } }>('/api/tokens', auth, async (request) => {
-    const { projectId } = request.query;
+    const projectId =
+      request.query.projectId === undefined
+        ? undefined
+        : parseWith(idSchema, request.query.projectId);
     const tokens = await prisma.secretToken.findMany({
       where: projectId ? { projectId } : {},
       select,
@@ -83,7 +77,8 @@ export const tokenRoutes: FastifyPluginAsync = async (app) => {
       },
       select,
     });
-    // The only response that ever contains the full secret.
+    // The only response that ever contains the full secret: never cache it.
+    void reply.header('Cache-Control', 'no-store');
     return reply.code(201).send({ token: { ...toResponse(created), token: secret } });
   });
 
