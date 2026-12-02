@@ -24,3 +24,77 @@ export function formatDayMonth(isoDate: string): string {
   const [, month, day] = isoDate.slice(0, 10).split('-');
   return month && day ? `${day}/${month}` : isoDate;
 }
+
+/** Milliseconds as pt-BR: 1800 -> "1,8 s", 320 -> "320 ms", null -> "—". */
+export function formatMs(ms: number | null | undefined): string {
+  if (ms == null) return '—';
+  if (ms >= 1000) {
+    return `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(ms / 1000)} s`;
+  }
+  return `${Math.round(ms)} ms`;
+}
+
+/** CLS is unitless: 2 to 3 decimals (0.1 -> "0,10", 0.0453 -> "0,045"). */
+export function formatCls(value: number | null | undefined): string {
+  if (value == null) return '—';
+  return new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 3,
+  }).format(value);
+}
+
+/** Signed difference with one decimal: 1.24 -> "+1,2", -3 -> "-3", 0 -> "0". */
+export function formatSigned(value: number, maxFractionDigits = 1): string {
+  const abs = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: maxFractionDigits }).format(
+    Math.abs(value),
+  );
+  if (Number(abs.replace(',', '.')) === 0) return '0';
+  return `${value > 0 ? '+' : '-'}${abs}`;
+}
+
+const MONTHS_PT = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+] as const;
+
+/** X-axis label of a metrics bucket (YYYY-MM-DD): day "02/12", week "sem 02/12", month "dez/26". */
+export function formatBucket(bucket: string, granularity: 'day' | 'week' | 'month'): string {
+  const [year, month] = bucket.slice(0, 10).split('-');
+  if (granularity === 'month') {
+    const name = MONTHS_PT[Number(month) - 1];
+    return name && year ? `${name}/${year.slice(2)}` : bucket;
+  }
+  const dm = formatDayMonth(bucket);
+  return granularity === 'week' ? `sem ${dm}` : dm;
+}
+
+/** "2026-12-02" -> "02/12/2026" (string based). */
+export function formatDate(isoDate: string): string {
+  const [year, month, day] = isoDate.slice(0, 10).split('-');
+  return year && month && day ? `${day}/${month}/${year}` : isoDate;
+}
+
+/** ISO instant as "02/12/2026 14:30" in the Sao Paulo timezone. */
+export function formatDateTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`;
+}

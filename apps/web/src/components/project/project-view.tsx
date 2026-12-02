@@ -1,0 +1,147 @@
+'use client';
+
+import { useEffect } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { isApiError, normalizeError } from '@/lib/api';
+import {
+  needsNormalization,
+  parseProjectParams,
+  toSearchParams,
+  type ProjectFilters,
+  type ProjectTab,
+} from '@/lib/project-filters';
+import { useProject, useProjectItems } from '@/lib/queries/projects';
+import { ItemsTab } from './items-tab';
+import { OverviewSkeleton, OverviewTab } from './overview-tab';
+import { ProjectHeader } from './project-header';
+
+export function ProjectSkeleton() {
+  return (
+    <div
+      className="space-y-6"
+      aria-busy="true"
+      aria-label="Carregando projeto"
+      data-testid="project-skeleton"
+    >
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <Skeleton className="h-9 w-56" />
+      <Skeleton className="h-8 w-full max-w-xl" />
+      <OverviewSkeleton />
+    </div>
+  );
+}
+
+export function ProjectView({ slug }: { slug: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { filters, tab } = parseProjectParams((k) => searchParams.get(k));
+  const project = useProject(slug);
+  const items = useProjectItems(slug);
+
+  const dirty = needsNormalization(searchParams);
+  // An ?item= that is not (or no longer) in the project would make the API answer 400: drop it.
+  const staleItem =
+    !!filters.itemId && !!items.data && !items.data.some((i) => i.id === filters.itemId);
+
+  function navigate(next: { filters: ProjectFilters; tab: ProjectTab }, mode: 'replace' | 'push') {
+    const qs = toSearchParams(next).toString();
+    const href = qs ? `${pathname}?${qs}` : pathname;
+    if (mode === 'push') router.push(href, { scroll: false });
+    else router.replace(href, { scroll: false });
+  }
+
+  useEffect(() => {
+    if (dirty || staleItem) {
+      const { itemId: _drop, ...rest } = filters;
+      void _drop;
+      const qs = toSearchParams({ filters: staleItem ? rest : filters, tab }).toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }
+    // filters/tab derive from searchParams
+  }, [dirty, staleItem, searchParams, pathname, router]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (project.isPending) return <ProjectSkeleton />;
+
+  if (project.isError) {
+    const notFound = isApiError(project.error) && project.error.status === 404;
+    return (
+      <Card role={notFound ? undefined : 'alert'} className="max-w-xl">
+        <CardContent className="flex flex-col items-start gap-3 py-8">
+          <AlertTriangle className="text-muted-foreground size-6" aria-hidden />
+          <div>
+            <h1 className="text-lg font-semibold">
+              {notFound ? 'Projeto não encontrado' : 'Não foi possível carregar o projeto'}
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              {notFound
+                ? 'Ele pode ter sido excluído ou o endereço está incorreto.'
+                : normalizeError(project.error).message}
+            </p>
+          </div>
+          {notFound ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/">Voltar ao dashboard</Link>
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => project.refetch()}
+              disabled={project.isFetching}
+            >
+              Tentar de novo
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const lastRunAt = items.data
+    ? items.data.reduce<string | null>(
+        (max, i) => (i.lastRunAt && (!max || i.lastRunAt > max) ? i.lastRunAt : max),
+        null,
+      )
+    : items.isError
+      ? null
+      : undefined;
+
+  return (
+    <div className="space-y-6">
+      <ProjectHeader project={project.data} lastRunAt={lastRunAt} />
+      <Tabs
+        value={tab}
+        onValueChange={(v) => navigate({ filters, tab: v as ProjectTab }, 'push')}
+        className="gap-6"
+      >
+        <TabsList aria-label="Seções do projeto">
+          <TabsTrigger value="overview">Visão Geral</TabsTrigger>
+          <TabsTrigger value="items">Itens</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview">
+          <OverviewTab
+            project={project.data}
+            items={items.data ?? []}
+            itemsLoaded={!items.isPending}
+            filters={filters}
+            onFiltersChange={(next) => navigate({ filters: next, tab }, 'replace')}
+            onGoToItems={() => navigate({ filters, tab: 'items' }, 'push')}
+          />
+        </TabsContent>
+        <TabsContent value="items">
+          <ItemsTab slug={slug} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

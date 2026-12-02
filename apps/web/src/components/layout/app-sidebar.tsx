@@ -163,7 +163,9 @@ function UserFooter() {
               aria-label="Alternar tema"
               onClick={() => setTheme(isDark ? 'light' : 'dark')}
             >
-              {isDark ? <Sun /> : <Moon />}
+              {/* CSS-driven icons: resolvedTheme is unknown on the server (would mismatch on hydration). */}
+              <Sun className="hidden dark:block" />
+              <Moon className="dark:hidden" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="top">{isDark ? 'Tema claro' : 'Tema escuro'}</TooltipContent>

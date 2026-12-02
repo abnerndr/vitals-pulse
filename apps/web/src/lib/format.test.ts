@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { formatDayMonth, formatNumber, formatPercent, ratioOf } from './format';
+import {
+  formatBucket,
+  formatCls,
+  formatDate,
+  formatDateTime,
+  formatDayMonth,
+  formatMs,
+  formatNumber,
+  formatPercent,
+  formatSigned,
+  ratioOf,
+} from './format';
 
 describe('formatNumber', () => {
   it('uses pt-BR grouping', () => {
@@ -33,5 +44,56 @@ describe('formatDayMonth', () => {
   });
   it('returns the input when it is not an ISO date', () => {
     expect(formatDayMonth('abc')).toBe('abc');
+  });
+});
+
+describe('formatMs', () => {
+  it('uses seconds from 1000 ms and ms below', () => {
+    expect(formatMs(1800)).toBe('1,8 s');
+    expect(formatMs(1000)).toBe('1 s');
+    expect(formatMs(2540)).toBe('2,5 s');
+    expect(formatMs(999.6)).toBe('1000 ms');
+    expect(formatMs(320)).toBe('320 ms');
+    expect(formatMs(0)).toBe('0 ms');
+  });
+  it('shows a dash without a value', () => {
+    expect(formatMs(null)).toBe('—');
+    expect(formatMs(undefined)).toBe('—');
+  });
+});
+
+describe('formatCls', () => {
+  it('keeps 2 to 3 decimals', () => {
+    expect(formatCls(0.1)).toBe('0,10');
+    expect(formatCls(0.0453)).toBe('0,045');
+    expect(formatCls(0)).toBe('0,00');
+    expect(formatCls(null)).toBe('—');
+  });
+});
+
+describe('formatSigned', () => {
+  it('signs non-zero differences', () => {
+    expect(formatSigned(1.24)).toBe('+1,2');
+    expect(formatSigned(-3)).toBe('-3');
+    expect(formatSigned(0)).toBe('0');
+    expect(formatSigned(0.01)).toBe('0');
+  });
+});
+
+describe('formatBucket', () => {
+  it('formats by granularity without timezone shifts', () => {
+    expect(formatBucket('2026-12-01', 'day')).toBe('01/12');
+    expect(formatBucket('2026-11-30', 'week')).toBe('sem 30/11');
+    expect(formatBucket('2026-12-01', 'month')).toBe('dez/26');
+    expect(formatBucket('2026-01-01', 'month')).toBe('jan/26');
+  });
+});
+
+describe('formatDate / formatDateTime', () => {
+  it('formats ISO dates as dd/MM/yyyy', () => {
+    expect(formatDate('2026-12-02')).toBe('02/12/2026');
+  });
+  it('renders instants in Sao Paulo time', () => {
+    expect(formatDateTime('2026-12-02T01:30:00.000Z')).toBe('01/12/2026 22:30');
   });
 });
