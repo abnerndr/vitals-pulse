@@ -26,11 +26,12 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
-  // Overrides the PSI endpoint URL (default: Google). Meant for local mocks in smoke tests only.
+  // Overrides the PSI endpoint URL (default: Google). Local mocks only: must be http(s), rejected in production, and the API key is never sent to it.
   PSI_API_BASE_URL: z
     .string()
     .optional()
-    .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined))
+    .pipe(z.url({ protocol: /^https?$/ }).optional()),
   PSI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   PSI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(60000),
   // Browser Origins allowed on /mcp (R7). Requests without Origin (CLI/desktop clients) always pass.
@@ -56,6 +57,14 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 const envSchemaChecked = envSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV === 'production' && env.PSI_API_BASE_URL) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PSI_API_BASE_URL'],
+      message:
+        'PSI_API_BASE_URL is for local mocks only and is not allowed in production (it would redirect PSI calls and monitored URLs to another host); unset it',
+    });
+  }
   if (env.NODE_ENV === 'production' && env.JWT_SECRET.startsWith('replace-with')) {
     ctx.addIssue({
       code: 'custom',

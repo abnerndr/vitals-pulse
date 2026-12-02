@@ -66,7 +66,8 @@ export function createPsiClient(opts: PsiClientOptions): PsiClient {
       locale: 'pt-BR',
     });
     for (const c of CATEGORIES) q.append('category', c);
-    if (opts.apiKey) q.set('key', opts.apiKey);
+    // Never leak the Google key to an overridden (mock) endpoint.
+    if (opts.apiKey && !opts.endpoint) q.set('key', opts.apiKey);
     return `${opts.endpoint ?? PSI_ENDPOINT}?${q.toString()}`;
   }
 

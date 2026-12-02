@@ -286,9 +286,11 @@ function RunRows({
       </tr>
       {r.status === 'ERROR' && r.errorMessage ? (
         <tr data-testid="run-error-row">
-          <td colSpan={13} className="text-score-poor flex items-start gap-1.5 px-2 pb-2 text-xs">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            <span>{r.errorMessage}</span>
+          <td colSpan={13} className="px-1.5 pb-2">
+            <div className="text-score-poor flex items-start gap-1.5 text-xs">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              <span>{r.errorMessage}</span>
+            </div>
           </td>
         </tr>
       ) : null}

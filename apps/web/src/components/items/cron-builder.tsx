@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { Clock, Loader2, Plus, X } from 'lucide-react';
+import { RadioGroup } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -95,28 +96,25 @@ export function CronBuilder({
         ))}
       </div>
 
-      <div role="radiogroup" aria-label="Frequência" className="flex flex-wrap gap-1.5">
-        {MODES.map((m) => {
-          const checked = state.mode === m.value;
-          return (
-            <button
-              key={m.value}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              onClick={() => update(switchMode(state, m.value))}
-              className={cn(
-                'focus-visible:ring-ring/50 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px]',
-                checked
-                  ? 'bg-primary text-primary-foreground border-transparent'
-                  : 'bg-background hover:bg-accent',
-              )}
-            >
-              {m.label}
-            </button>
-          );
-        })}
-      </div>
+      <RadioGroup.Root
+        aria-label="Frequência"
+        value={state.mode}
+        onValueChange={(v) => update(switchMode(state, v as BuilderMode))}
+        className="flex flex-wrap gap-1.5"
+      >
+        {MODES.map((m) => (
+          <RadioGroup.Item
+            key={m.value}
+            value={m.value}
+            className={cn(
+              'focus-visible:ring-ring/50 bg-background hover:bg-accent rounded-md border px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px]',
+              'data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:hover:bg-primary data-[state=checked]:border-transparent',
+            )}
+          >
+            {m.label}
+          </RadioGroup.Item>
+        ))}
+      </RadioGroup.Root>
 
       {state.mode === 'weekly' ? (
         <div className="space-y-2">
@@ -284,7 +282,7 @@ export function CronBuilder({
             />
           ) : null}
         </div>
-        {!built.ok && state.mode !== 'advanced' ? (
+        {!built.ok && (state.mode !== 'advanced' || expression === '') ? (
           <p className="text-destructive text-sm" data-testid="cron-local-error">
             {built.ok ? '' : built.reason}
           </p>

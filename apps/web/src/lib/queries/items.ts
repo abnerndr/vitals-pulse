@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   keepPreviousData,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -67,27 +68,30 @@ export function useDeleteItem(slug: string) {
   });
 }
 
-/** Active/paused switch: optimistic, rolled back on error. */
+export const TOGGLE_MUTATION_KEY = ['toggle-item'] as const;
+
+/** Active/paused switch. The optimistic value lives in the mutation variables (see usePendingToggles):
+ *  the cache is never edited, so polling cannot flicker it and an error needs no rollback. */
 export function useToggleItem(slug: string) {
   const queryClient = useQueryClient();
-  const key = projectItemsKey(slug);
   return useMutation({
+    mutationKey: TOGGLE_MUTATION_KEY,
     mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) =>
       (await api.patch<{ item: ItemResponse }>(`/api/items/${id}`, { isActive })).data.item,
-    onMutate: async ({ id, isActive }) => {
-      await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<ItemWithRuns[]>(key);
-      queryClient.setQueryData<ItemWithRuns[]>(key, (old) =>
-        old?.map((i) => (i.id === id ? { ...i, isActive } : i)),
-      );
-      return { previous };
-    },
-    onError: (error, _vars, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(key, ctx.previous);
+    onError: (error) => {
       toast.error(normalizeError(error).message || 'Não foi possível alterar o status');
     },
     onSettled: () => invalidateProjectData(queryClient, slug),
   });
+}
+
+/** id -> isActive for toggles still in flight; the UI shows these over the cached items. */
+export function usePendingToggles(): Map<string, boolean> {
+  const pending = useMutationState({
+    filters: { mutationKey: TOGGLE_MUTATION_KEY, status: 'pending' },
+    select: (m) => m.state.variables as { id: string; isActive: boolean },
+  });
+  return new Map(pending.map((v) => [v.id, v.isActive]));
 }
 
 /** POST /api/items/:id/run: on 202 the item is shown as RUNNING right away; polling does the rest. */
@@ -98,7 +102,10 @@ export function useRunItem(slug: string) {
     mutationFn: async (id: string) => {
       await api.post(`/api/items/${id}/run`);
     },
-    onSuccess: (_data, id) => {
+    onSuccess: async (_data, id) => {
+      // An in-flight items fetch started before the run would land after this and restore the old
+      // status: cancel it first, then show RUNNING (polling takes over from here).
+      await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData<ItemWithRuns[]>(key, (old) =>
         old?.map((i) => (i.id === id ? { ...i, lastStatus: 'RUNNING' } : i)),
       );
@@ -124,16 +131,22 @@ export function useRunItem(slug: string) {
  */
 export function useRunCompletionWatcher(slug: string, items: ItemWithRuns[] | undefined) {
   const queryClient = useQueryClient();
-  const previous = useRef<Map<string, string | null>>(new Map());
+  // id -> lastRunAt seen when the item was first observed RUNNING. A run is only finished once the
+  // item is no longer RUNNING AND lastRunAt moved (a stale refetch of the old state changes neither).
+  const running = useRef<Map<string, string | null>>(new Map());
   useEffect(() => {
     if (!items) return;
     const finished: ItemWithRuns[] = [];
+    const ids = new Set(items.map((i) => i.id));
+    for (const id of running.current.keys()) if (!ids.has(id)) running.current.delete(id);
     for (const item of items) {
-      if (previous.current.get(item.id) === 'RUNNING' && item.lastStatus !== 'RUNNING') {
+      if (item.lastStatus === 'RUNNING') {
+        if (!running.current.has(item.id)) running.current.set(item.id, item.lastRunAt);
+      } else if (running.current.has(item.id) && running.current.get(item.id) !== item.lastRunAt) {
+        running.current.delete(item.id);
         finished.push(item);
       }
     }
-    previous.current = new Map(items.map((i) => [i.id, i.lastStatus]));
     if (finished.length === 0) return;
     for (const item of finished) {
       if (item.lastStatus === 'ERROR') {
@@ -141,9 +154,9 @@ export function useRunCompletionWatcher(slug: string, items: ItemWithRuns[] | un
       } else {
         toast.success(`Coleta de "${item.label}" concluída.`);
       }
+      void queryClient.invalidateQueries({ queryKey: itemRunsKeyPrefix(item.id) });
     }
     void queryClient.invalidateQueries({ queryKey: [...projectKey(slug), 'metrics'] });
-    void queryClient.invalidateQueries({ queryKey: ['item'] });
     void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
     void invalidateDashboard(queryClient);
   }, [items, slug, queryClient]);

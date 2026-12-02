@@ -19,6 +19,28 @@ describe('loadEnv', () => {
   });
 });
 
+describe('PSI_API_BASE_URL', () => {
+  it('is optional and empty means unset', () => {
+    expect(loadEnv(base).PSI_API_BASE_URL).toBeUndefined();
+    expect(loadEnv({ ...base, PSI_API_BASE_URL: ' ' }).PSI_API_BASE_URL).toBeUndefined();
+  });
+  it('accepts an http(s) URL in development and rejects garbage or other schemes', () => {
+    expect(
+      loadEnv({ ...base, PSI_API_BASE_URL: 'http://localhost:4010/psi' }).PSI_API_BASE_URL,
+    ).toBe('http://localhost:4010/psi');
+    expect(() => loadEnv({ ...base, PSI_API_BASE_URL: 'not a url' })).toThrow(/PSI_API_BASE_URL/);
+    expect(() => loadEnv({ ...base, PSI_API_BASE_URL: 'ftp://x.test/psi' })).toThrow(
+      /PSI_API_BASE_URL/,
+    );
+  });
+  it('is rejected in production with a clear error', () => {
+    expect(() =>
+      loadEnv({ ...base, NODE_ENV: 'production', PSI_API_BASE_URL: 'https://evil.test/psi' }),
+    ).toThrow(/PSI_API_BASE_URL.*not allowed in production/);
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production', PSI_API_BASE_URL: '' })).not.toThrow();
+  });
+});
+
 describe('production hardening', () => {
   it('rejects the .env.example JWT_SECRET placeholder in production only', () => {
     const secret = 'replace-with-a-long-random-string-min-32-chars';

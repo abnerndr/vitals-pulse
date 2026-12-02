@@ -68,7 +68,17 @@ registra um aviso no log; espere erros `429` com frequência.
   para IPs privados/loopback/link-local são rejeitadas com `400` antes de qualquer chamada externa.
 - Só as métricas normalizadas e as 10 principais oportunidades são gravadas; o JSON bruto do Google é descartado.
 
-## 8. Troubleshooting
+## 8. Mock local do PSI (apenas desenvolvimento/smoke)
+
+Para testar sem acesso ao Google, defina `PSI_API_BASE_URL` (URL http/https) apontando para um servidor local
+que responda no formato do PSI, por exemplo `node apps/web/scripts/psi-mock.mjs` com
+`PSI_API_BASE_URL=http://localhost:4010/psi`. Regras de segurança:
+
+- Com o override ativo, a `GOOGLE_PSI_API_KEY` **nunca** é enviada ao endpoint substituto.
+- Em `NODE_ENV=production` a API recusa iniciar se `PSI_API_BASE_URL` estiver definida.
+- Deixe a variável vazia/ausente em qualquer ambiente real.
+
+## 9. Troubleshooting
 
 | Sintoma | Causa provável | O que fazer |
 | --- | --- | --- |

@@ -33,6 +33,25 @@ function setup(
   return { run, calls, sleeps, attempts };
 }
 
+describe('psi client endpoint override', () => {
+  it('calls the override and never sends the API key to it', async () => {
+    const t = setup([ok], { endpoint: 'http://localhost:4010/psi' });
+    await t.run();
+    const url = new URL(t.calls[0]!.url);
+    expect(url.origin + url.pathname).toBe('http://localhost:4010/psi');
+    expect(url.searchParams.has('key')).toBe(false);
+    expect(t.calls[0]!.url).not.toContain('SECRET-KEY-123');
+    expect(url.searchParams.get('url')).toBe('https://example.com/');
+  });
+  it('still sends the key to the default Google endpoint', async () => {
+    const t = setup([ok]);
+    await t.run();
+    const url = new URL(t.calls[0]!.url);
+    expect(url.hostname).toBe('www.googleapis.com');
+    expect(url.searchParams.get('key')).toBe('SECRET-KEY-123');
+  });
+});
+
 describe('psi client', () => {
   it('builds the documented request (4 categories, locale, strategy, key, timeout signal)', async () => {
     const t = setup([ok]);

@@ -99,7 +99,7 @@ function ItemFormBody({
     setValue,
     setError,
     clearErrors,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<CreateItemInput>({
     resolver: zodResolver(
       isEdit ? updateItemSchema : createItemSchema,
@@ -114,9 +114,15 @@ function ItemFormBody({
     },
   });
 
+  const FIELDS = ['label', 'url', 'strategy', 'cronExpression', 'timezone'] as const;
   function onServerError(error: unknown) {
-    const { message } = normalizeError(error);
-    if (/cron|agendamento|express/i.test(message)) {
+    const { message, issues } = normalizeError(error);
+    // Prefer the field named by the validation issues; fall back to message heuristics.
+    const issuePath = issues.find((i) => i.path?.length)?.path?.[0];
+    const field = FIELDS.find((f) => f === issuePath);
+    if (field) {
+      setError(field, { type: 'issue', message });
+    } else if (/cron|agendamento|express/i.test(message)) {
       setError('cronExpression', { type: 'server', message });
     } else if (/fuso/i.test(message)) {
       setError('timezone', { type: 'server', message });
@@ -134,7 +140,16 @@ function ItemFormBody({
       onClose();
     };
     if (isEdit) {
-      update.mutate({ id: item.id, patch: values }, { onSuccess: done, onError: onServerError });
+      // PATCH only what changed.
+      const patch: Partial<CreateItemInput> = {};
+      for (const key of FIELDS) if (dirtyFields[key]) Object.assign(patch, { [key]: values[key] });
+      if (dirtyFields.isActive) patch.isActive = values.isActive;
+      if (Object.keys(patch).length === 0) {
+        toast.info('Nenhuma alteração para salvar.');
+        onClose();
+        return;
+      }
+      update.mutate({ id: item.id, patch }, { onSuccess: done, onError: onServerError });
     } else {
       create.mutate(values, { onSuccess: done, onError: onServerError });
     }

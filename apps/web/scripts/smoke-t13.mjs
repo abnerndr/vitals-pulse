@@ -282,6 +282,40 @@ try {
   await page.getByTestId('items-empty').waitFor();
   step('delete: confirm dialog, item removed, empty state back');
 
+  // --- run B while A is RUNNING: no false "concluída" toast, each item toasts once when really done
+  for (const [label, path] of [
+    ['Alfa T13', 'alfa'],
+    ['Beta T13', 'beta'],
+  ]) {
+    const r = await ctx.request.post(`${API}/api/projects/${slug}/items`, {
+      data: {
+        label,
+        url: `https://93.184.216.34/${path}`,
+        strategy: 'MOBILE',
+        cronExpression: '0 3 * * *',
+      },
+    });
+    assert.equal(r.status(), 201, `${label} created`);
+  }
+  await page.reload();
+  const rowOf = (label) =>
+    page.getByTestId('items-table').getByTestId('item-row').filter({ hasText: label });
+  await rowOf('Alfa T13').getByTestId('run-now').click();
+  await rowOf('Alfa T13').locator('[data-status=RUNNING]').first().waitFor();
+  await rowOf('Beta T13').getByTestId('run-now').click();
+  await rowOf('Beta T13').locator('[data-testid=item-status][data-status=RUNNING]').waitFor();
+  assert.equal(
+    await page.getByText('Coleta de "Beta T13" concluída').count(),
+    0,
+    'no early finish toast',
+  );
+  await page.getByText('Coleta de "Alfa T13" concluída').waitFor({ timeout: 45000 });
+  await page.getByText('Coleta de "Beta T13" concluída').waitFor({ timeout: 45000 });
+  for (const l of ['Alfa T13', 'Beta T13']) {
+    await rowOf(l).locator('[data-testid=item-status][data-status=SUCCESS]').waitFor();
+  }
+  step('concurrent runs: no false finish toast, both finish with SUCCESS');
+
   assert.deepEqual(consoleProblems, [], `console problems:\n${consoleProblems.join('\n')}`);
   step('no console errors');
 } finally {

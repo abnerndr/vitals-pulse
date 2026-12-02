@@ -45,7 +45,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useNow } from '@/hooks/use-now';
 import { normalizeError } from '@/lib/api';
 import { formatDateTimeInZone, formatRelative } from '@/lib/format';
-import { useDeleteItem, useRunItem, useToggleItem } from '@/lib/queries/items';
+import { useDeleteItem, usePendingToggles, useRunItem, useToggleItem } from '@/lib/queries/items';
 import { useProjectItems } from '@/lib/queries/projects';
 import { cn } from '@/lib/utils';
 
@@ -64,12 +64,13 @@ interface ItemsTabProps {
 }
 
 export function ItemsTab({ slug, openNew = false, onNewHandled }: ItemsTabProps) {
-  const { data: items, isPending, error, refetch, isFetching } = useProjectItems(slug);
+  const { data: cachedItems, isPending, error, refetch, isFetching } = useProjectItems(slug);
   const [formTarget, setFormTarget] = useState<ItemWithRuns | 'new' | null>(openNew ? 'new' : null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const run = useRunItem(slug);
   const toggle = useToggleItem(slug);
+  const pendingToggles = usePendingToggles();
   const now = useNow();
 
   useEffect(() => {
@@ -99,6 +100,10 @@ export function ItemsTab({ slug, openNew = false, onNewHandled }: ItemsTabProps)
     );
   }
 
+  // Optimistic Ativo/Pausado: in-flight toggles override the cached value.
+  const items = cachedItems.map((i) =>
+    pendingToggles.has(i.id) ? { ...i, isActive: pendingToggles.get(i.id)! } : i,
+  );
   const historyItem = items.find((i) => i.id === historyId) ?? null;
   const deleteItem = items.find((i) => i.id === deleteId) ?? null;
 
@@ -116,7 +121,7 @@ export function ItemsTab({ slug, openNew = false, onNewHandled }: ItemsTabProps)
     <Switch
       checked={item.isActive}
       onCheckedChange={(isActive) => toggle.mutate({ id: item.id, isActive })}
-      aria-label={`${item.isActive ? 'Pausar' : 'Ativar'} ${item.label}`}
+      aria-label={`Ativo: ${item.label}`}
       data-testid="item-active-switch"
     />
   );
@@ -174,9 +179,10 @@ export function ItemsTab({ slug, openNew = false, onNewHandled }: ItemsTabProps)
                     <TableCell className="max-w-60 whitespace-normal">
                       <div className="space-y-1.5">
                         <Schedule item={item} />
-                        <p className="text-muted-foreground flex items-center gap-1 text-xs">
-                          Próxima: <NextRun item={item} now={now} />
-                        </p>
+                        <div className="text-xs">
+                          <p className="text-muted-foreground">Próxima execução</p>
+                          <NextRun item={item} now={now} />
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -226,7 +232,14 @@ export function ItemsTab({ slug, openNew = false, onNewHandled }: ItemsTabProps)
                   </div>
                   <div>
                     <p className="text-muted-foreground mb-1 text-xs">Última coleta</p>
-                    <StatusBadge status={item.lastStatus} />
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <StatusBadge status={item.lastStatus} />
+                      {item.lastRunAt ? (
+                        <span className="text-muted-foreground text-xs">
+                          {formatRelative(item.lastRunAt, now)}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="col-span-2">
                     <Scores item={item} />
@@ -297,14 +310,14 @@ function NextRun({ item, now }: { item: ItemWithRuns; now: number }) {
   }
   if (!item.nextRunAt) return <span className="text-muted-foreground text-sm">—</span>;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="cursor-default text-sm" data-testid="item-next-run">
-          {formatRelative(item.nextRunAt, now)}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{formatDateTimeInZone(item.nextRunAt, item.timezone)}</TooltipContent>
-    </Tooltip>
+    <span className="inline-flex flex-col">
+      <span className="text-sm" data-testid="item-next-run">
+        {formatRelative(item.nextRunAt, now)}
+      </span>
+      <span className="text-muted-foreground text-xs" data-testid="item-next-run-abs">
+        {formatDateTimeInZone(item.nextRunAt, item.timezone)}
+      </span>
+    </span>
   );
 }
 
