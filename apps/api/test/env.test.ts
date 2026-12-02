@@ -32,6 +32,19 @@ describe('production hardening', () => {
     expect(loadEnv({ ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
     expect(loadEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
   });
+  it('parses MCP_ALLOWED_ORIGINS as a normalized comma list (default empty)', () => {
+    expect(loadEnv(base).MCP_ALLOWED_ORIGINS).toEqual([]);
+    expect(loadEnv({ ...base, MCP_ALLOWED_ORIGINS: '' }).MCP_ALLOWED_ORIGINS).toEqual([]);
+    expect(
+      loadEnv({
+        ...base,
+        MCP_ALLOWED_ORIGINS: ' https://App.example.com/ , http://localhost:6274,',
+      }).MCP_ALLOWED_ORIGINS,
+    ).toEqual(['https://app.example.com', 'http://localhost:6274']);
+    expect(() => loadEnv({ ...base, MCP_ALLOWED_ORIGINS: 'not a url' })).toThrow(
+      /MCP_ALLOWED_ORIGINS/,
+    );
+  });
 });
 
 describe('session cookie attributes', () => {

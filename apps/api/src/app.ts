@@ -12,6 +12,7 @@ import { authRoutes } from './routes/auth.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
 import { itemRoutes } from './routes/items.js';
+import { mcpRoutes } from './routes/mcp.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { projectRoutes } from './routes/projects.js';
 import { tokenRoutes } from './routes/tokens.js';
@@ -94,6 +95,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(itemRoutes, { runner, scheduler: opts.scheduler, lookup: opts.lookup });
   await app.register(metricsRoutes);
   await app.register(tokenRoutes);
+  await app.register(mcpRoutes, { allowedOrigins: env.MCP_ALLOWED_ORIGINS });
 
   const { scheduler } = opts;
   if (scheduler) app.addHook('onClose', async () => scheduler.stopAll());

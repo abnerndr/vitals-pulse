@@ -107,7 +107,7 @@ function toRun(r: PagespeedRun): RunResponse {
 }
 
 /** Attaches the latest run per strategy (most recent, success or error) to each item. */
-async function withLatestRuns(items: MonitoredItem[]): Promise<ItemWithRuns[]> {
+export async function withLatestRuns(items: MonitoredItem[]): Promise<ItemWithRuns[]> {
   if (items.length === 0) return [];
   // Latest run per (item, strategy), only the columns the list needs (never opportunitiesJson).
   const runs = await prisma.$queryRaw<LatestRow[]>(Prisma.sql`

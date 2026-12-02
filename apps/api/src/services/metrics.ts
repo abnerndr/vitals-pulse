@@ -86,7 +86,8 @@ export function granularityFor(range: Pick<ResolvedRange, 'start' | 'end'>): Met
 const round = (v: number | null | undefined, digits: number): number | null =>
   v === null || v === undefined ? null : Number(v.toFixed(digits));
 
-const AVG_KEYS = [
+/** [response key, column, rounding digits] of every averaged metric. */
+export const AVG_KEYS = [
   ['performance', 'performanceScore', 1],
   ['accessibility', 'accessibilityScore', 1],
   ['bestPractices', 'bestPracticesScore', 1],
@@ -118,7 +119,8 @@ function whereFor(projectId: string, f: MetricsFilter, start: Date, end: Date) {
   };
 }
 
-async function averages(projectId: string, f: MetricsFilter, start: Date, end: Date) {
+/** SUCCESS-run averages in [start, end): rounded (`out`), unrounded (`raw`) and run count. */
+export async function averages(projectId: string, f: MetricsFilter, start: Date, end: Date) {
   const agg = await prisma.pagespeedRun.aggregate({
     where: whereFor(projectId, f, start, end),
     _count: { _all: true },

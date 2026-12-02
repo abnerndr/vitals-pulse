@@ -28,6 +28,24 @@ const envSchema = z.object({
     .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
   PSI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   PSI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(60000),
+  // Browser Origins allowed on /mcp (R7). Requests without Origin (CLI/desktop clients) always pass.
+  MCP_ALLOWED_ORIGINS: z
+    .string()
+    .optional()
+    .transform((v, ctx): string[] => {
+      const out: string[] = [];
+      for (const raw of (v ?? '').split(',')) {
+        const entry = raw.trim();
+        if (!entry) continue;
+        try {
+          out.push(new URL(entry).origin);
+        } catch {
+          ctx.addIssue({ code: 'custom', message: `invalid origin "${entry}"` });
+          return z.NEVER;
+        }
+      }
+      return out;
+    }),
 });
 
 export type Env = z.infer<typeof envSchema>;
