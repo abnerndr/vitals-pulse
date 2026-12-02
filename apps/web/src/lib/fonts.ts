@@ -15,6 +15,7 @@ export const fontSans = localFont({
   ],
   weight: '200 800',
   variable: '--font-plus-jakarta',
+  fallback: ['ui-sans-serif', 'system-ui', 'sans-serif'],
   display: 'swap',
 });
 
