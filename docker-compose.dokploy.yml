@@ -1,0 +1,71 @@
+# Production stack for Dokploy. Set variables in the Dokploy environment tab (see .env.example).
+# The api must stay at a single replica (node-cron would double-fire otherwise).
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vitalspulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-vitalspulse}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3333
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vitalspulse}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vitalspulse}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:?SEED_ADMIN_NAME is required}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?SEED_ADMIN_EMAIL is required}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is required}
+      GOOGLE_PSI_API_KEY: ${GOOGLE_PSI_API_KEY:-}
+      PSI_MAX_CONCURRENCY: ${PSI_MAX_CONCURRENCY:-2}
+      PSI_REQUEST_TIMEOUT_MS: ${PSI_REQUEST_TIMEOUT_MS:-120000}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+    # Migrate, seed (idempotent), then start. dist/server.js is created in T03.
+    command: >
+      sh -c "npx prisma migrate deploy && npx prisma db seed && node dist/server.js"
+    deploy:
+      replicas: 1
+    expose:
+      - '3333'
+    networks: [internal]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+        API_INTERNAL_URL: http://api:3333
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      API_INTERNAL_URL: http://api:3333
+    expose:
+      - '3000'
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  postgres_data:

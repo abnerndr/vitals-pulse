@@ -4,14 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"no tests yet\""
+    "test": "vitest run",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "start": "node dist/server.js"
   },
   "dependencies": {
-    "@vitalspulse/shared": "workspace:*"
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@vitalspulse/shared": "workspace:*",
+    "argon2": "^0.45.2",
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1",
+    "prisma": "7.10.1",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "vitest": "^3.2.7"
   }
 }

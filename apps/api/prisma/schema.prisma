@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum Strategy {
+  MOBILE
+  DESKTOP
+  BOTH
+}
+
+enum RunStrategy {
+  MOBILE
+  DESKTOP
+}
+
+enum TriggerType {
+  CRON
+  MANUAL
+}
+
+enum RunStatus {
+  SUCCESS
+  ERROR
+}
+
+enum ItemStatus {
+  SUCCESS
+  ERROR
+  RUNNING
+}
+
+enum UsageSource {
+  PAGESPEED_API
+  MCP_TOOL
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(MEMBER)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  projects Project[]
+  tokens   SecretToken[]
+  usageLogs UsageLog[]
+
+  @@map("users")
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User            @relation(fields: [createdById], references: [id])
+  items     MonitoredItem[]
+  runs      PagespeedRun[]
+  tokens    SecretToken[]
+  usageLogs UsageLog[]
+
+  @@map("projects")
+}
+
+model MonitoredItem {
+  id              String      @id @default(cuid())
+  projectId       String
+  label           String
+  url             String
+  strategy        Strategy    @default(BOTH)
+  cronExpression  String
+  scheduleSummary String
+  timezone        String      @default("America/Sao_Paulo")
+  isActive        Boolean     @default(true)
+  lastRunAt       DateTime?
+  nextRunAt       DateTime?
+  lastStatus      ItemStatus?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  project Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  runs    PagespeedRun[]
+
+  @@index([projectId])
+  @@map("monitored_items")
+}
+
+model PagespeedRun {
+  id                  String      @id @default(cuid())
+  itemId              String
+  projectId           String
+  strategy            RunStrategy
+  triggerType         TriggerType
+  status              RunStatus
+  errorMessage        String?
+  performanceScore    Int?
+  accessibilityScore  Int?
+  bestPracticesScore  Int?
+  seoScore            Int?
+  lcpMs               Float?
+  inpMs               Float?
+  cls                 Float?
+  fcpMs               Float?
+  ttfbMs              Float?
+  speedIndexMs        Float?
+  tbtMs               Float?
+  cruxOverallCategory String?
+  opportunitiesJson   Json?
+  durationMs          Int?
+  executedAt          DateTime    @default(now())
+
+  item    MonitoredItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, executedAt])
+  @@index([projectId, executedAt])
+  @@map("pagespeed_runs")
+}
+
+model SecretToken {
+  id          String    @id @default(cuid())
+  projectId   String
+  name        String
+  tokenPrefix String
+  tokenHash   String    @unique
+  createdById String
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User       @relation(fields: [createdById], references: [id])
+  usageLogs UsageLog[]
+
+  @@index([projectId])
+  @@map("secret_tokens")
+}
+
+model UsageLog {
+  id         String      @id @default(cuid())
+  projectId  String?
+  tokenId    String?
+  userId     String?
+  source     UsageSource
+  actionName String
+  statusCode Int?
+  success    Boolean
+  latencyMs  Int?
+  createdAt  DateTime    @default(now())
+
+  project Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  token   SecretToken? @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([source, createdAt])
+  @@map("usage_logs")
+}
