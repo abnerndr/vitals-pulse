@@ -108,19 +108,35 @@ export function createRunner(deps: RunnerDeps) {
     }
   }
 
+  /** 404 (item) and 400 (SSRF) checks shared by runItem and assertRunnable. */
+  async function loadItem(itemId: string) {
+    const item = await prisma.monitoredItem.findUnique({ where: { id: itemId } });
+    if (!item) throw new HttpError(404, 'Item não encontrado');
+    const safeUrl = (await assertPublicHttpUrl(item.url, { lookup: deps.lookup })).href;
+    const strategies: RunStrategy[] =
+      item.strategy === 'BOTH' ? ['MOBILE', 'DESKTOP'] : [item.strategy];
+    const keys = strategies.map((s) => `${item.id}:${s}`);
+    return { item, safeUrl, strategies, keys };
+  }
+
+  const isLocked = (keys: string[]) => keys.some((k) => running.has(k));
+
+  /**
+   * Synchronous pre-flight for callers that answer before the run finishes (manual run, 202):
+   * throws the same HttpError 404/400/409 runItem would throw, without starting anything.
+   */
+  async function assertRunnable(itemId: string): Promise<void> {
+    const { keys } = await loadItem(itemId);
+    if (isLocked(keys)) throw new HttpError(409, 'Execução já em andamento');
+  }
+
   /**
    * Runs the item's strategies (BOTH = MOBILE then DESKTOP). Google failures are recorded as ERROR runs,
    * never thrown. Throws only HttpError 404 (item), 400 (SSRF) and 409 (already running).
    */
   async function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
-    const item = await prisma.monitoredItem.findUnique({ where: { id: itemId } });
-    if (!item) throw new HttpError(404, 'Item não encontrado');
-    const safeUrl = (await assertPublicHttpUrl(item.url, { lookup: deps.lookup })).href;
-
-    const strategies: RunStrategy[] =
-      item.strategy === 'BOTH' ? ['MOBILE', 'DESKTOP'] : [item.strategy];
-    const keys = strategies.map((s) => `${item.id}:${s}`);
-    if (keys.some((k) => running.has(k))) throw new HttpError(409, 'Execução já em andamento');
+    const { item, safeUrl, strategies, keys } = await loadItem(itemId);
+    if (isLocked(keys)) throw new HttpError(409, 'Execução já em andamento');
     keys.forEach((k) => running.add(k));
 
     try {
@@ -153,13 +169,15 @@ export function createRunner(deps: RunnerDeps) {
     }
   }
 
-  return { runItem };
+  return { runItem, assertRunnable };
 }
 
-let defaultRunner: ReturnType<typeof createRunner> | undefined;
+export type Runner = ReturnType<typeof createRunner>;
 
-/** Production entry point: configured from env on first use. */
-export function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
+let defaultRunner: Runner | undefined;
+
+/** Production runner: configured from env on first use. */
+export function getDefaultRunner(): Runner {
   if (!defaultRunner) {
     const env = loadEnv();
     defaultRunner = createRunner({
@@ -170,5 +188,9 @@ export function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[
       maxConcurrency: env.PSI_MAX_CONCURRENCY,
     });
   }
-  return defaultRunner.runItem(itemId, opts);
+  return defaultRunner;
+}
+
+export function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
+  return getDefaultRunner().runItem(itemId, opts);
 }

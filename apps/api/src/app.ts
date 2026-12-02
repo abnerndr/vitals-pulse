@@ -11,15 +11,26 @@ import { authPlugin } from './plugins/auth.js';
 import { authRoutes } from './routes/auth.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
+import { itemRoutes } from './routes/items.js';
+import { metricsRoutes } from './routes/metrics.js';
 import { projectRoutes } from './routes/projects.js';
 import { usageRoutes } from './routes/usage.js';
 import { userRoutes } from './routes/users.js';
+import { getDefaultRunner, type Runner } from './services/pagespeed/runner.js';
+import type { CronScheduler } from './services/scheduler.js';
+import type { LookupFn } from './lib/ssrf.js';
 
 export interface BuildAppOptions {
   env?: Env;
   logger?: boolean;
   /** Max login attempts per IP per minute (R9). */
   loginRateLimitMax?: number;
+  /** Cron registry kept in sync by the item routes; stopped on close. Omit in tests that do not need it. */
+  scheduler?: CronScheduler;
+  /** PageSpeed runner; defaults to the env-configured one (inject a mocked client in tests). */
+  runner?: Runner;
+  /** DNS lookup override for the SSRF guard (tests). */
+  lookup?: LookupFn;
 }
 
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -65,6 +76,16 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(projectRoutes);
   await app.register(dashboardRoutes);
   await app.register(usageRoutes);
+  // Resolved lazily so apps that never trigger a run (and tests) don't need PSI configuration.
+  const runner: Runner = opts.runner ?? {
+    runItem: (id, o) => getDefaultRunner().runItem(id, o),
+    assertRunnable: (id) => getDefaultRunner().assertRunnable(id),
+  };
+  await app.register(itemRoutes, { runner, scheduler: opts.scheduler, lookup: opts.lookup });
+  await app.register(metricsRoutes);
+
+  const { scheduler } = opts;
+  if (scheduler) app.addHook('onClose', async () => scheduler.stopAll());
 
   return app;
 }

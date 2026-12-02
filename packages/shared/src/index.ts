@@ -4,6 +4,7 @@ export * from './cron.js';
 export * from './dashboard.js';
 export * from './enums.js';
 export * from './items.js';
+export * from './items-metrics.js';
 export * from './mcp.js';
 export * from './period.js';
 export * from './projects.js';
