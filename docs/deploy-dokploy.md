@@ -69,7 +69,7 @@ nas obrigatórias: o deploy falha cedo, com mensagem clara, se alguma faltar.
 >
 > **Aviso: senha do Postgres.** O compose monta `DATABASE_URL` a partir de `POSTGRES_*`, inserindo
 > `POSTGRES_PASSWORD` **sem escapar** na URL. Use apenas letras e números (ex.: `openssl rand -hex 24`).
-> Caracteres como `@ : / ? # %` quebram a conexão (erro `P1001`/URL inválida).
+> Caracteres como `@ : / ? # %` quebram a conexão (erro `P1013`/URL inválida).
 >
 > `PSI_API_BASE_URL` **não** deve ser definida em produção (a API recusa subir com ela).
 > `NEXT_PUBLIC_API_URL` é embutida no JavaScript do web durante o build: ao mudá-la, faça novo deploy

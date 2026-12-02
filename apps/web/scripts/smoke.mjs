@@ -53,9 +53,11 @@ try {
 
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await page.waitForURL(`${WEB}/`);
-  await page.getByRole('link', { name: 'Tokens MCP' }).waitFor();
-  assert.ok(await page.getByRole('link', { name: 'Usuários' }).isVisible());
-  assert.ok(await page.getByRole('link', { name: 'Uso & Cotas' }).isVisible());
+  // Scope to the sidebar: the dashboard quick actions also link to Tokens MCP / Uso & Cotas.
+  const nav = page.locator('[data-slot=sidebar]').first();
+  await nav.getByRole('link', { name: 'Tokens MCP' }).waitFor();
+  assert.ok(await nav.getByRole('link', { name: 'Usuários' }).isVisible());
+  assert.ok(await nav.getByRole('link', { name: 'Uso & Cotas' }).isVisible());
   assert.ok(await page.locator('[data-slot=badge]', { hasText: 'Admin' }).isVisible());
   step('admin login lands on / with admin menu items');
   await shot(page, 'dashboard-shell');
@@ -130,10 +132,11 @@ try {
   // MEMBER
   await login(page, member.email, member.password);
   await page.waitForURL(`${WEB}/`);
-  await page.getByRole('link', { name: 'Tokens MCP' }).waitFor();
+  const memberNav = page.locator('[data-slot=sidebar]').first();
+  await memberNav.getByRole('link', { name: 'Tokens MCP' }).waitFor();
   assert.ok(await page.locator('[data-slot=badge]', { hasText: 'Membro' }).isVisible());
-  assert.equal(await page.getByRole('link', { name: 'Usuários' }).count(), 0);
-  assert.equal(await page.getByRole('link', { name: 'Uso & Cotas' }).count(), 0);
+  assert.equal(await memberNav.getByRole('link', { name: 'Usuários' }).count(), 0);
+  assert.equal(await memberNav.getByRole('link', { name: 'Uso & Cotas' }).count(), 0);
   step('MEMBER does not see admin menu items');
   await shot(page, 'member-shell');
   await page.goto(`${WEB}/users`);
