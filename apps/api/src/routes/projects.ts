@@ -1,4 +1,9 @@
-import { createProjectSchema, slugSchema, updateProjectSchema } from '@vitalspulse/shared';
+import {
+  createProjectSchema,
+  type ProjectDetail,
+  slugSchema,
+  updateProjectSchema,
+} from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
@@ -49,7 +54,7 @@ type ProjectRow = {
   _count: { items: number };
 };
 
-function toDetail(p: ProjectRow, avg: Map<string, number>) {
+function toDetail(p: ProjectRow, avg: Map<string, number>): ProjectDetail {
   return {
     id: p.id,
     name: p.name,
@@ -115,19 +120,24 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
       include,
     });
     if (!project) throw new HttpError(404, NOT_FOUND);
-    return { project: toDetail(project, await lastPerformanceByProject()) };
+    return { project: toDetail(project, await lastPerformanceByProject(project.id)) };
   });
 
   // Renaming keeps the slug on purpose: URLs (/projects/[slug]) and MCP configs stay stable.
   app.patch<{ Params: { slug: string } }>('/api/projects/:slug', auth, async (request) => {
-    const data = parseWith(updateProjectSchema, request.body);
+    const parsed = parseWith(updateProjectSchema, request.body);
+    // Empty description is stored as null, like on POST.
+    const data =
+      parsed.description === undefined
+        ? parsed
+        : { ...parsed, description: parsed.description || null };
     try {
       const project = await prisma.project.update({
         where: { slug: request.params.slug },
         data,
         include,
       });
-      return { project: toDetail(project, await lastPerformanceByProject()) };
+      return { project: toDetail(project, await lastPerformanceByProject(project.id)) };
     } catch (err) {
       if (isCode(err, 'P2025')) throw new HttpError(404, NOT_FOUND);
       throw err;

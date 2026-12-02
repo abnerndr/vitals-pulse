@@ -117,9 +117,10 @@ describe('dashboard/global and usage', () => {
     await addRun('SUCCESS', hoursAgo(2), 90);
     await addRun('ERROR', hoursAgo(3), null);
     await addRun('SUCCESS', hoursAgo(24 * 20)); // outside a 7-day window
-    await addLog('PAGESPEED_API', 'runPagespeed:mobile:CRON', hoursAgo(1));
-    await addLog('MCP_TOOL', 'list_project_items', hoursAgo(1));
-    await addLog('MCP_TOOL', 'list_project_items', hoursAgo(24 * 20));
+    const now = new Date();
+    await addLog('PAGESPEED_API', 'runPagespeed:mobile:CRON', now);
+    await addLog('MCP_TOOL', 'list_project_items', now);
+    await addLog('MCP_TOOL', 'list_project_items', hoursAgo(24 * 40)); // before this month
 
     const res = await get('/api/dashboard/global?days=7', adminCookie);
     const body = res.json();
@@ -131,14 +132,13 @@ describe('dashboard/global and usage', () => {
       activeUsers: 2,
       projects: [{ slug: 'site', name: 'Site', itemsCount: 2, lastPerformanceAvg: 80 }],
     });
-    // the "today" lookups depend on the SP day, but 1h ago may fall on yesterday near midnight
-    expect(body.psiUsage.month).toBeGreaterThanOrEqual(0);
+    expect(body.psiUsage).toMatchObject({ today: 1, month: 1 });
+    expect(body.mcpCalls).toEqual({ today: 1, month: 1 });
     const sum = (k: 'runs' | 'errors' | 'mcpCalls') =>
       body.series.reduce((a: number, s: Record<string, number>) => a + (s[k] ?? 0), 0);
     expect(sum('runs')).toBe(3);
     expect(sum('errors')).toBe(1);
     expect(sum('mcpCalls')).toBe(1);
-    expect(body.mcpCalls.month).toBeGreaterThanOrEqual(0);
   });
 
   it('buckets days in America/Sao_Paulo (UTC-3), not UTC', async () => {
@@ -165,10 +165,12 @@ describe('dashboard/global and usage', () => {
     await addLog('PAGESPEED_API', 'runPagespeed:mobile:CRON', now);
     await addLog('PAGESPEED_API', 'runPagespeed:desktop:MANUAL', now);
     await addLog('MCP_TOOL', 'get_project_summary', now);
+    // 40 days ago is always before the current month: counted in neither today nor month.
+    await addLog('PAGESPEED_API', 'runPagespeed:mobile:CRON', hoursAgo(24 * 40));
+    await addLog('MCP_TOOL', 'get_project_summary', hoursAgo(24 * 40));
     const body = (await get('/api/dashboard/global', adminCookie)).json();
-    expect(body.psiUsage).toMatchObject({ today: 2, dailyLimit: 25000 });
-    expect(body.psiUsage.month).toBeGreaterThanOrEqual(2);
-    expect(body.mcpCalls.today).toBe(1);
+    expect(body.psiUsage).toEqual({ today: 2, month: 2, dailyLimit: 25000 });
+    expect(body.mcpCalls).toEqual({ today: 1, month: 1 });
     const today = body.series[body.series.length - 1];
     expect(today.mcpCalls).toBe(1);
   });

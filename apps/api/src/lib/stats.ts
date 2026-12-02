@@ -37,8 +37,9 @@ export async function getDayBounds(days: number): Promise<DayBounds> {
 
 /**
  * Per-local-day counts for a table. Prisma stores timestamps as UTC `timestamp(3)` without zone,
- * hence the double AT TIME ZONE. `column`/`table` are fixed identifiers chosen by this module
- * (never user input); the window and everything else are bound parameters.
+ * hence the double AT TIME ZONE. Every value is a bound parameter. The extra
+ * `col >= startDate - 1 day` predicate is a sargable prefilter (index on the raw column); the
+ * exact local-date filter then trims the margin.
  */
 export type DayRow = { d: string; total: number; ok: number; errors: number; limited: number };
 
@@ -50,7 +51,8 @@ export async function runsPerDay(startDate: string): Promise<DayRow[]> {
            (count(*) FILTER (WHERE status = 'ERROR'))::int AS errors,
            0 AS limited
     FROM pagespeed_runs
-    WHERE (("executedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text)::date >= ${startDate}::date
+    WHERE "executedAt" >= (${startDate}::date - 1)::timestamp
+      AND (("executedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text)::date >= ${startDate}::date
     GROUP BY 1`);
 }
 
@@ -66,18 +68,20 @@ export async function logsPerDay(
            (count(*) FILTER (WHERE "statusCode" = 429))::int AS limited
     FROM usage_logs
     WHERE source = ${source}::"UsageSource"
+      AND "createdAt" >= (${startDate}::date - 1)::timestamp
       AND (("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text)::date >= ${startDate}::date
     GROUP BY 1`);
 }
 
 /** Mean performanceScore of each item's latest SUCCESS run (any strategy), per project. */
-export async function lastPerformanceByProject(): Promise<Map<string, number>> {
+export async function lastPerformanceByProject(projectId?: string): Promise<Map<string, number>> {
+  const scope = projectId ? Prisma.sql`AND "projectId" = ${projectId}` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ projectId: string; avg: number }[]>(Prisma.sql`
     SELECT "projectId", ROUND(AVG("performanceScore"))::int AS avg
     FROM (
       SELECT DISTINCT ON ("itemId") "projectId", "performanceScore"
       FROM pagespeed_runs
-      WHERE status = 'SUCCESS' AND "performanceScore" IS NOT NULL
+      WHERE status = 'SUCCESS' AND "performanceScore" IS NOT NULL ${scope}
       ORDER BY "itemId", "executedAt" DESC
     ) latest
     GROUP BY "projectId"`);

@@ -17,6 +17,13 @@ export const projectSummarySchema = z.object({
 });
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
 
+/** Detail returned by POST/GET/PATCH /api/projects[/:slug]. */
+export const projectDetailSchema = projectSummarySchema.extend({
+  createdById: idSchema,
+  updatedAt: dateTime,
+});
+export type ProjectDetail = z.infer<typeof projectDetailSchema>;
+
 export const globalDashboardSchema = z.object({
   projectsCount: count,
   itemsCount: count,

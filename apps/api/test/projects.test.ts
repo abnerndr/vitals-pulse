@@ -7,14 +7,13 @@ describe('projects API', () => {
   let app: FastifyInstance;
   let adminCookie: string;
   let memberCookie: string;
-  let adminId: string;
 
   beforeAll(async () => {
     app = await makeApp();
   });
   beforeEach(async () => {
     await resetAll();
-    adminId = (await createUser({ email: 'admin@example.com', role: 'ADMIN' })).id;
+    await createUser({ email: 'admin@example.com', role: 'ADMIN' });
     await createUser({ email: 'member@example.com', role: 'MEMBER' });
     adminCookie = await loginCookie(app, 'admin@example.com');
     memberCookie = await loginCookie(app, 'member@example.com');
@@ -75,6 +74,86 @@ describe('projects API', () => {
     expect(a.json().project.slug).toBe('projeto');
     const b = await call('POST', '/api/projects', adminCookie, { name: 'a'.repeat(70) });
     expect(b.json().project.slug).toBe('a'.repeat(60));
+  });
+
+  describe('slug race (P2002)', () => {
+    const p2002 = () => Object.assign(new Error('unique'), { code: 'P2002' });
+    // The Prisma model delegate is a proxy, so vi.spyOn restore does not stick: swap the
+    // property by hand and always put the original back.
+    async function withFailingCreate(failures: number, fn: () => Promise<void>): Promise<number> {
+      const model = prisma.project as unknown as { create: (...a: unknown[]) => unknown };
+      const original = model.create;
+      let calls = 0;
+      model.create = (...args: unknown[]) => {
+        calls++;
+        return calls <= failures ? Promise.reject(p2002()) : original.apply(prisma.project, args);
+      };
+      try {
+        await fn();
+      } finally {
+        model.create = original;
+      }
+      return calls;
+    }
+
+    it('retries with the next slug after a unique violation', async () => {
+      await call('POST', '/api/projects', adminCookie, { name: 'Race' }); // takes "race"
+      const calls = await withFailingCreate(1, async () => {
+        const res = await call('POST', '/api/projects', adminCookie, { name: 'Race' });
+        expect(res.statusCode).toBe(201);
+        expect(res.json().project.slug).toBe('race-2');
+      });
+      expect(calls).toBe(2);
+    });
+
+    it('409 when every attempt hits a unique violation', async () => {
+      const calls = await withFailingCreate(Infinity, async () => {
+        const res = await call('POST', '/api/projects', adminCookie, { name: 'Race' });
+        expect(res.statusCode).toBe(409);
+      });
+      expect(calls).toBe(5);
+    });
+  });
+
+  it('PATCH with empty description stores null', async () => {
+    await call('POST', '/api/projects', adminCookie, { name: 'Desc', description: 'x' });
+    const res = await call('PATCH', '/api/projects/desc', adminCookie, { description: '' });
+    expect(res.json().project.description).toBeNull();
+  });
+
+  it('single-project GET reports only that project average', async () => {
+    const a = (await call('POST', '/api/projects', adminCookie, { name: 'A1' })).json().project;
+    const b = (await call('POST', '/api/projects', adminCookie, { name: 'B1' })).json().project;
+    for (const [proj, score] of [
+      [a, 70],
+      [b, 50],
+    ] as const) {
+      const item = await prisma.monitoredItem.create({
+        data: {
+          projectId: proj.id,
+          label: 'i',
+          url: 'https://x.example.com',
+          cronExpression: '0 8 * * *',
+          scheduleSummary: 's',
+        },
+      });
+      await prisma.pagespeedRun.create({
+        data: {
+          itemId: item.id,
+          projectId: proj.id,
+          strategy: 'MOBILE',
+          triggerType: 'CRON',
+          status: 'SUCCESS',
+          performanceScore: score,
+        },
+      });
+    }
+    expect(
+      (await call('GET', '/api/projects/a1', adminCookie)).json().project.lastPerformanceAvg,
+    ).toBe(70);
+    expect(
+      (await call('GET', '/api/projects/b1', adminCookie)).json().project.lastPerformanceAvg,
+    ).toBe(50);
   });
 
   it('400 on invalid body', async () => {
@@ -175,6 +254,5 @@ describe('projects API', () => {
     expect(projects[0]).toMatchObject({ itemsCount: 2, lastPerformanceAvg: 86 }); // (80+91)/2=85.5 -> 86
     expect(projects[1]).toMatchObject({ itemsCount: 0, lastPerformanceAvg: null });
     expect(projects[2]).toMatchObject({ itemsCount: 1, lastPerformanceAvg: null });
-    expect(adminId).toBeTruthy();
   });
 });
