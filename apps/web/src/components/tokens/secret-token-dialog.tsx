@@ -107,7 +107,7 @@ export function SecretTokenDialog({
                   Você copiou o token? Ele não será exibido novamente.
                 </p>
                 <div className="flex flex-wrap justify-end gap-2">
-                  <Button variant="outline" onClick={() => setConfirming(false)}>
+                  <Button variant="outline" autoFocus onClick={() => setConfirming(false)}>
                     Voltar
                   </Button>
                   <Button variant="destructive" onClick={close} data-testid="confirm-close-secret">

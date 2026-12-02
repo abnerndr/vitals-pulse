@@ -358,6 +358,17 @@ try {
   );
   await page.keyboard.press('Escape');
   await secretDlg.getByTestId('secret-confirm').waitFor();
+  const cBox = await secretDlg.getByTestId('secret-confirm').boundingBox();
+  const vp = page.viewportSize();
+  assert.ok(
+    cBox && cBox.y >= 0 && cBox.y + cBox.height <= vp.height,
+    'confirm is inside the viewport',
+  );
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.textContent?.trim()),
+    'Voltar',
+    'Voltar is focused',
+  );
   assert.match(
     (await secretDlg.getByTestId('secret-confirm').textContent()) ?? '',
     /Você copiou o token\?/,

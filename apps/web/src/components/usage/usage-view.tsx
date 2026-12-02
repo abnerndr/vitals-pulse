@@ -7,7 +7,6 @@ import type { UsageResponse } from '@vitalspulse/shared';
 import { ErrorStateCard } from '@/components/error-state-card';
 import { Kpi, usageTone } from '@/components/dashboard/kpi-cards';
 import { PeriodSelector } from '@/components/dashboard/dashboard-view';
-import {} from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -18,7 +17,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {} from '@/lib/api';
 import { formatNumber, formatPercent, ratioOf } from '@/lib/format';
 import { parseDashboardPeriod } from '@/lib/queries/dashboard';
 import { useUsage } from '@/lib/queries/usage';

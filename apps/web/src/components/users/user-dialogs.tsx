@@ -310,11 +310,11 @@ type EditValues = Pick<CreateUserInput, 'name' | 'role'>;
 
 export function EditUserDialog({
   user,
-  isSelf,
+  meId,
   onClose,
 }: {
   user: UserResponse | null;
-  isSelf: boolean;
+  meId: string | undefined;
   onClose: () => void;
 }) {
   const update = useUpdateUser();
@@ -326,7 +326,7 @@ export function EditUserDialog({
           <EditUserForm
             key={shown.id}
             user={shown}
-            isSelf={isSelf}
+            isSelf={shown.id === meId}
             update={update}
             onClose={onClose}
           />

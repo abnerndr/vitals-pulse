@@ -11,9 +11,11 @@ import { Button } from '@/components/ui/button';
  * result only counts when the selection really covered the text, so a lost selection is never
  * reported as copied.
  */
-function legacyCopy(text: string): boolean {
+function legacyCopy(text: string, anchor?: Element | null): boolean {
   const previous = document.activeElement as HTMLElement | null;
-  const host = previous?.closest('[role="dialog"]') ?? document.body;
+  // Anchor on the click target (Safari does not focus buttons on click, so activeElement is unreliable).
+  const host =
+    anchor?.closest('[role="dialog"]') ?? previous?.closest('[role="dialog"]') ?? document.body;
   const area = document.createElement('textarea');
   area.value = text;
   area.setAttribute('readonly', '');
@@ -23,7 +25,7 @@ function legacyCopy(text: string): boolean {
   host.appendChild(area);
   let ok = false;
   try {
-    area.focus();
+    area.focus({ preventScroll: true });
     area.select();
     area.setSelectionRange(0, text.length);
     const selected =
@@ -35,12 +37,12 @@ function legacyCopy(text: string): boolean {
     ok = false;
   }
   area.remove();
-  previous?.focus();
+  previous?.focus({ preventScroll: true });
   return ok;
 }
 
 /** Clipboard write; falls back to the legacy path when the async API is unavailable or refuses. */
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string, anchor?: Element | null): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -49,7 +51,7 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     // fall through to the legacy path
   }
-  return legacyCopy(text);
+  return legacyCopy(text, anchor);
 }
 
 interface CopyButtonProps extends Omit<React.ComponentProps<typeof Button>, 'onClick' | 'value'> {
@@ -73,8 +75,9 @@ export function CopyButton({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  async function onClick() {
-    if (await copyText(value)) {
+  async function onClick(event: React.MouseEvent<HTMLButtonElement>) {
+    const anchor = event.currentTarget; // captured before the await
+    if (await copyText(value, anchor)) {
       setCopied(true);
       if (successMessage) toast.success(successMessage);
       clearTimeout(timer.current);

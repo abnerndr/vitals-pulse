@@ -5,9 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { ErrorStateCard } from '@/components/error-state-card';
 import { Button } from '@/components/ui/button';
-import {} from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import {} from '@/lib/api';
 import { useMe } from '@/lib/queries/auth';
 import {
   DASHBOARD_PERIODS,

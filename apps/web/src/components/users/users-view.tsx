@@ -19,7 +19,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import {} from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useMe } from '@/lib/queries/auth';
 import { useUsers } from '@/lib/queries/users';
@@ -263,11 +262,7 @@ function UsersContent() {
       )}
 
       <NewUserDialog open={newOpen} onOpenChange={setNewOpen} />
-      <EditUserDialog
-        user={editing}
-        isSelf={editing !== null && editing.id === me?.id}
-        onClose={() => setEditing(null)}
-      />
+      <EditUserDialog user={editing} meId={me?.id} onClose={() => setEditing(null)} />
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />
       <ToggleActiveDialog user={toggling} onClose={() => setToggling(null)} />
     </div>
