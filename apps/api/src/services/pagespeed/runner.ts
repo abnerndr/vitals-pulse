@@ -17,6 +17,7 @@ export interface RunnerDeps {
   client: PsiClient;
   maxConcurrency: number;
   lookup?: LookupFn;
+  logger?: { error: (msg: string) => void };
 }
 
 /** Minimal in-process semaphore (no queue library). */
@@ -39,6 +40,7 @@ function createSemaphore(max: number) {
 
 export function createRunner(deps: RunnerDeps) {
   const limit = createSemaphore(deps.maxConcurrency);
+  const logger = deps.logger ?? console;
   const running = new Set<string>(); // `${itemId}:${strategy}`
 
   async function runStrategy(
@@ -55,9 +57,14 @@ export function createRunner(deps: RunnerDeps) {
       triggerType: opts.trigger,
       executedAt,
     };
-    const logAttempt = (a: { statusCode: number | null; success: boolean; latencyMs: number }) =>
-      prisma.usageLog
-        .create({
+    // A failing audit-log insert must never abort retries or discard a (quota-consuming) Google response.
+    const logAttempt = async (a: {
+      statusCode: number | null;
+      success: boolean;
+      latencyMs: number;
+    }): Promise<void> => {
+      try {
+        await prisma.usageLog.create({
           data: {
             projectId: item.projectId,
             userId: opts.userId ?? null,
@@ -67,10 +74,16 @@ export function createRunner(deps: RunnerDeps) {
             success: a.success,
             latencyMs: a.latencyMs,
           },
-        })
-        .then(() => undefined);
+        });
+      } catch (err) {
+        logger.error(
+          `usage_logs insert failed (item ${item.id}, ${strategy}): ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    };
 
     try {
+      // The semaphore slot is held during retry backoff sleeps (bounds the per-item quota burst).
       const json = await limit(() => deps.client.run(item.url, strategy, logAttempt));
       const m = parsePsiResponse(json);
       return await prisma.pagespeedRun.create({
@@ -83,6 +96,11 @@ export function createRunner(deps: RunnerDeps) {
         },
       });
     } catch (e) {
+      if (!(e instanceof PsiError)) {
+        logger.error(
+          `unexpected PageSpeed failure (item ${item.id}, ${strategy}): ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
       const message = e instanceof PsiError ? e.message : 'Erro inesperado ao executar o PageSpeed';
       return prisma.pagespeedRun.create({
         data: { ...base, status: 'ERROR', errorMessage: message, durationMs: Date.now() - started },
@@ -97,7 +115,7 @@ export function createRunner(deps: RunnerDeps) {
   async function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
     const item = await prisma.monitoredItem.findUnique({ where: { id: itemId } });
     if (!item) throw new HttpError(404, 'Item não encontrado');
-    await assertPublicHttpUrl(item.url, { lookup: deps.lookup });
+    const safeUrl = (await assertPublicHttpUrl(item.url, { lookup: deps.lookup })).href;
 
     const strategies: RunStrategy[] =
       item.strategy === 'BOTH' ? ['MOBILE', 'DESKTOP'] : [item.strategy];
@@ -112,20 +130,23 @@ export function createRunner(deps: RunnerDeps) {
       });
       const runs: PagespeedRun[] = [];
       try {
-        for (const strategy of strategies) runs.push(await runStrategy(item, strategy, opts));
+        for (const strategy of strategies) {
+          runs.push(await runStrategy({ ...item, url: safeUrl }, strategy, opts));
+        }
+        await prisma.monitoredItem.update({
+          where: { id: item.id },
+          data: {
+            lastStatus: runs.every((r) => r.status === 'SUCCESS') ? 'SUCCESS' : 'ERROR',
+            lastRunAt: new Date(),
+          },
+        });
       } catch (e) {
+        // Never leave the item stuck in RUNNING.
         await prisma.monitoredItem
           .update({ where: { id: item.id }, data: { lastStatus: 'ERROR', lastRunAt: new Date() } })
           .catch(() => undefined);
         throw e;
       }
-      await prisma.monitoredItem.update({
-        where: { id: item.id },
-        data: {
-          lastStatus: runs.every((r) => r.status === 'SUCCESS') ? 'SUCCESS' : 'ERROR',
-          lastRunAt: new Date(),
-        },
-      });
       return runs;
     } finally {
       keys.forEach((k) => running.delete(k));

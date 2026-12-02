@@ -18,6 +18,10 @@ function isPrivateIPv4(o: number[]): boolean {
     (a === 169 && b === 254) || // link-local
     (a === 172 && b >= 16 && b <= 31) || // 172.16/12
     (a === 192 && b === 168) || // 192.168/16
+    (a === 192 && b === 0 && (o[2] === 0 || o[2] === 2)) || // 192.0.0.0/24, 192.0.2.0/24
+    (a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 benchmarking
+    (a === 198 && b === 51 && o[2] === 100) || // 198.51.100.0/24
+    (a === 203 && b === 0 && o[2] === 113) || // 203.0.113.0/24
     a >= 224 // multicast + reserved (224/4, 240/4, broadcast)
   );
 }
@@ -62,6 +66,7 @@ function isPrivateIPv6(ip: string): boolean {
   const first80Zero = b.slice(0, 10).every((x) => x === 0);
   if (first80Zero && b[10] === 0xff && b[11] === 0xff) return isPrivateIPv4(b.slice(12)); // ::ffff:a.b.c.d
   if (b.slice(0, 12).every((x) => x === 0)) return true; // deprecated IPv4-compatible ::a.b.c.d
+  if (b[0] === 0x20 && b[1] === 0x02) return isPrivateIPv4(b.slice(2, 6)); // 6to4 2002::/16
   // NAT64 64:ff9b::/96 embeds an IPv4 address
   if (
     b[0] === 0 &&
@@ -108,7 +113,7 @@ export async function assertPublicHttpUrl(
   const host = url.hostname
     .toLowerCase()
     .replace(/^\[|\]$/g, '')
-    .replace(/\.$/, '');
+    .replace(/\.+$/, '');
   if (!host) throw new HttpError(400, 'URL inválida');
   if (host === 'localhost' || BLOCKED_SUFFIXES.some((s) => host.endsWith(s))) throw forbidden;
 

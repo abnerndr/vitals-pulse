@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../src/lib/http-error.js';
 import { prisma } from '../src/lib/prisma.js';
 import { createPsiClient } from '../src/services/pagespeed/client.js';
@@ -206,14 +206,17 @@ describe('runner.runItem', () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let calls = 0;
+    let markStarted!: () => void;
+    const started = new Promise<void>((r) => (markStarted = r));
     const { runner } = makeRunner(async () => {
       calls++;
+      markStarted();
       await gate;
       return new Response(fixture, { status: 200 });
     });
     const { item } = await seedItem({ strategy: 'MOBILE' });
     const first = runner.runItem(item.id, { trigger: 'MANUAL' });
-    await new Promise((r) => setTimeout(r, 100));
+    await started; // deterministic: Google call is in flight
     const err = await runner.runItem(item.id, { trigger: 'CRON' }).catch((e) => e);
     expect(err).toBeInstanceOf(HttpError);
     expect(err).toMatchObject({ statusCode: 409, message: 'Execução já em andamento' });
@@ -256,5 +259,88 @@ describe('runner.runItem', () => {
     );
     expect(results.every((r) => r[0]!.status === 'SUCCESS')).toBe(true);
     expect(peak).toBe(2);
+  });
+
+  it('BOTH run conflicts (409) when only one strategy key is held', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let markStarted!: () => void;
+    const started = new Promise<void>((r) => (markStarted = r));
+    const { runner } = makeRunner(async () => {
+      markStarted();
+      await gate;
+      return new Response(fixture, { status: 200 });
+    });
+    const { item } = await seedItem({ strategy: 'BOTH' });
+    const first = runner.runItem(item.id, { trigger: 'MANUAL' }); // holds MOBILE (then DESKTOP)
+    await started;
+    await expect(runner.runItem(item.id, { trigger: 'CRON' })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    release();
+    await first;
+  });
+
+  it('does not leave the item RUNNING when the final item update fails', async () => {
+    const { runner } = makeRunner(() => new Response(fixture, { status: 200 }));
+    const { item } = await seedItem({ strategy: 'MOBILE' });
+    const original = prisma.monitoredItem.update.bind(prisma.monitoredItem);
+    // (mockRestore breaks Prisma's lazy delegates, so the spy is reset to pass-through instead)
+    const spy = vi.spyOn(prisma.monitoredItem, 'update').mockImplementation(((args: {
+      data: { lastStatus?: string };
+    }) => {
+      if (args.data.lastStatus === 'SUCCESS') return Promise.reject(new Error('db down'));
+      return (original as (a: unknown) => unknown)(args);
+    }) as never);
+    await expect(runner.runItem(item.id, { trigger: 'MANUAL' })).rejects.toThrow('db down');
+    spy.mockImplementation(original as never);
+    const after = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
+    expect(after.lastStatus).toBe('ERROR');
+  });
+
+  it('a failing usage_logs insert does not fail or downgrade the run', async () => {
+    const errors: string[] = [];
+    const client = createPsiClient({
+      timeoutMs: 1000,
+      fetch: (async () => new Response(fixture, { status: 200 })) as typeof fetch,
+      sleep: async () => undefined,
+      logger: { warn() {} },
+    });
+    const runner = createRunner({
+      client,
+      maxConcurrency: 1,
+      lookup: publicLookup,
+      logger: { error: (m) => void errors.push(m) },
+    });
+    const { item } = await seedItem({ strategy: 'MOBILE' });
+    const originalCreate = prisma.usageLog.create.bind(prisma.usageLog);
+    const spy = vi.spyOn(prisma.usageLog, 'create').mockRejectedValue(new Error('insert failed'));
+    const [run] = await runner.runItem(item.id, { trigger: 'MANUAL' });
+    spy.mockImplementation(originalCreate as never);
+    expect(run!.status).toBe('SUCCESS');
+    expect(errors[0]).toContain('usage_logs insert failed');
+    expect(errors[0]).toContain(item.id);
+  });
+
+  it('passes the validated (normalized) URL to the client and logs unexpected errors', async () => {
+    const errors: string[] = [];
+    const seen: string[] = [];
+    const client = {
+      run: async (url: string) => {
+        seen.push(url);
+        throw new Error('boom');
+      },
+    };
+    const runner = createRunner({
+      client,
+      maxConcurrency: 1,
+      lookup: publicLookup,
+      logger: { error: (m) => void errors.push(m) },
+    });
+    const { item } = await seedItem({ strategy: 'MOBILE', url: 'https://EXAMPLE.com' });
+    const [run] = await runner.runItem(item.id, { trigger: 'MANUAL' });
+    expect(seen).toEqual(['https://example.com/']);
+    expect(run!.status).toBe('ERROR');
+    expect(errors[0]).toContain('boom');
   });
 });
