@@ -20,6 +20,7 @@ export function useUsers(enabled = true) {
 export function useCreateUser() {
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0, // variables carry the initial password
     mutationFn: async (input: CreateUserInput) =>
       (await api.post<{ user: UserResponse }>('/api/users', input)).data.user,
     onSuccess: () =>
@@ -33,6 +34,7 @@ export function useCreateUser() {
 export function useUpdateUser() {
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0, // variables may carry a new password
     mutationFn: async ({ id, patch }: { id: string; patch: UpdateUserInput }) =>
       (await api.patch<{ user: UserResponse }>(`/api/users/${encodeURIComponent(id)}`, patch)).data
         .user,

@@ -211,8 +211,16 @@ try {
   await memberRow.getByTestId('edit-user').click();
   const edit = page.getByTestId('edit-user-dialog');
   await edit.getByLabel('Nome').fill(`${MEMBER_NAME} Editada`);
+  await page.route('**/api/users/*', async (route) => {
+    if (route.request().method() === 'PATCH') await new Promise((r) => setTimeout(r, 900));
+    await route.continue();
+  });
   await edit.getByRole('button', { name: 'Salvar' }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  assert.equal(await edit.isVisible(), true, 'Esc is ignored while the request is pending');
   await edit.waitFor({ state: 'hidden' });
+  await page.unroute('**/api/users/*');
   await usersTable
     .getByTestId('user-row')
     .filter({ hasText: `${MEMBER_NAME} Editada` })
@@ -343,6 +351,23 @@ try {
   await secretDlg.getByTestId('copy-prompt').click();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), PROMPT(PROJECT_NAME));
   step('Copiar Prompt copies the suggested prompt with the project name');
+  assert.ok(await secretDlg.getByTestId('token-file-warning').isVisible(), 'do-not-commit warning');
+  assert.ok(
+    !(await secretDlg.textContent()).includes('ou .cursor/mcp.json'),
+    'only global paths with a real token',
+  );
+  await page.keyboard.press('Escape');
+  await secretDlg.getByTestId('secret-confirm').waitFor();
+  assert.match(
+    (await secretDlg.getByTestId('secret-confirm').textContent()) ?? '',
+    /Você copiou o token\?/,
+  );
+  await secretDlg.getByRole('button', { name: 'Voltar' }).click();
+  await secretDlg.getByTestId('secret-confirm').waitFor({ state: 'hidden' });
+  assert.equal(await secretDlg.isVisible(), true);
+  step(
+    'secret modal: Esc asks "Você copiou o token?", Voltar keeps it; file warning + global-only path',
+  );
   await page.mouse.move(2, 2);
   await shot(page, 'secret-modal');
 
@@ -462,6 +487,7 @@ try {
   await page.mouse.move(2, 2);
   await page.waitForTimeout(400);
   await shot(page, 'usage', { fullPage: true });
+  await page.getByRole('group', { name: 'Período', exact: true }).waitFor();
   await page.getByRole('button', { name: '7 dias' }).click();
   await page.waitForURL((u) => u.searchParams.get('days') === '7');
   await page.getByTestId('chart-psi-day').waitFor();
@@ -497,6 +523,42 @@ try {
   assert.equal((await memberCtx.request.get(`${API}/api/users`)).status(), 403);
   step(
     'MEMBER: tokens read-only (banner, no create/revoke, generic guide + Copiar Prompt); /users and /usage blocked; API 403s',
+  );
+
+  // ===================== copy fallback (no navigator.clipboard) =====================
+  const fbCtx = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    reducedMotion: 'reduce',
+  });
+  await fbCtx.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    document.addEventListener('copy', () => {
+      window.__copied = document.getSelection()?.toString() ?? '';
+    });
+  });
+  const fb = await fbCtx.newPage();
+  watchConsole(fb, consoleProblems);
+  await login(fb, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await fb.goto(`${WEB}/users`);
+  await fb.getByTestId('new-user').click();
+  const fbDlg = fb.getByTestId('new-user-dialog');
+  await fbDlg.getByRole('button', { name: 'Gerar senha forte' }).click();
+  const fbPw = await fbDlg.getByLabel('Senha inicial').inputValue();
+  await fbDlg.getByRole('button', { name: 'Copiar senha' }).click();
+  await fbDlg.getByRole('button', { name: 'Copiado' }).waitFor();
+  assert.equal(
+    await fb.evaluate(() => window.__copied),
+    fbPw,
+    'legacy copy selected and copied inside the dialog',
+  );
+  assert.equal(
+    await fb.evaluate(() => document.querySelectorAll('textarea[readonly]').length),
+    0,
+    'temp textarea removed',
+  );
+  await fbCtx.close();
+  step(
+    'copy fallback without navigator.clipboard: copies inside the dialog (selection confirmed), temp node removed',
   );
 
   // =============================== mobile ===============================

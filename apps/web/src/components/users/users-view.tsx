@@ -1,17 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  KeyRound,
-  Pencil,
-  Plus,
-  Power,
-  PowerOff,
-  Search,
-  Users,
-} from 'lucide-react';
+import { KeyRound, Pencil, Plus, Power, PowerOff, Search, Users } from 'lucide-react';
 import type { UserResponse } from '@vitalspulse/shared';
+import { ErrorStateCard } from '@/components/error-state-card';
+import { RelativeTime } from '@/components/relative-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -26,8 +19,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { normalizeError } from '@/lib/api';
-import { formatDate, formatDateTime, formatRelative } from '@/lib/format';
+import {} from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import { useMe } from '@/lib/queries/auth';
 import { useUsers } from '@/lib/queries/users';
 import { cn } from '@/lib/utils';
@@ -153,18 +146,12 @@ function UsersContent() {
       </div>
 
       {isError && !users ? (
-        <Card role="alert">
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <AlertTriangle className="text-destructive size-8" aria-hidden />
-            <h2 className="text-lg font-semibold">Não foi possível carregar os usuários</h2>
-            <p className="text-muted-foreground max-w-md text-sm">
-              {normalizeError(error).message}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-              {isFetching ? 'Tentando…' : 'Tentar de novo'}
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorStateCard
+          title="Não foi possível carregar os usuários"
+          error={error}
+          onRetry={() => refetch()}
+          isFetching={isFetching}
+        />
       ) : !users ? (
         <UsersTableSkeleton />
       ) : (
@@ -233,16 +220,7 @@ function UsersContent() {
                           <StatusBadge active={u.isActive} />
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {u.lastLoginAt ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span tabIndex={0}>{formatRelative(u.lastLoginAt)}</span>
-                              </TooltipTrigger>
-                              <TooltipContent>{formatDateTime(u.lastLoginAt)}</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <span className="text-muted-foreground">Nunca</span>
-                          )}
+                          <RelativeTime iso={u.lastLoginAt} empty="Nunca" />
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           {formatDate(u.createdAt)}

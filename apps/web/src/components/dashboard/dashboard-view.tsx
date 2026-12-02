@@ -2,11 +2,12 @@
 
 import { useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { ErrorStateCard } from '@/components/error-state-card';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import {} from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { normalizeError } from '@/lib/api';
+import {} from '@/lib/api';
 import { useMe } from '@/lib/queries/auth';
 import {
   DASHBOARD_PERIODS,
@@ -37,16 +38,14 @@ function PageHeader({ action }: { action?: React.ReactNode }) {
 export function PeriodSelector({
   days,
   onChange,
+  label = 'Período dos gráficos',
 }: {
   days: number;
   onChange: (days: number) => void;
+  label?: string;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Período dos gráficos"
-      className="bg-muted inline-flex rounded-lg p-0.5"
-    >
+    <div role="group" aria-label={label} className="bg-muted inline-flex rounded-lg p-0.5">
       {DASHBOARD_PERIODS.map((d) => (
         <button
           key={d}
@@ -125,18 +124,12 @@ export function DashboardView() {
     return (
       <div className="space-y-6">
         <PageHeader />
-        <Card role="alert">
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <AlertTriangle className="text-destructive size-8" aria-hidden />
-            <h2 className="text-lg font-semibold">Não foi possível carregar o dashboard</h2>
-            <p className="text-muted-foreground max-w-md text-sm">
-              {normalizeError(error).message}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-              {isFetching ? 'Tentando…' : 'Tentar de novo'}
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorStateCard
+          title="Não foi possível carregar o dashboard"
+          error={error}
+          onRetry={() => refetch()}
+          isFetching={isFetching}
+        />
       </div>
     );
   }

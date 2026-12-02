@@ -6,7 +6,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   buildMcpSnippets,
   buildSuggestedPrompt,
+  clientFileHint,
   MCP_CLIENTS,
+  TOKEN_FILE_WARNING,
   TOKEN_PLACEHOLDER,
 } from '@/lib/mcp-config';
 
@@ -75,7 +77,8 @@ export function McpConfigBlock({ url, projectName, projectSlug, token }: McpConf
           <TabsContent key={c.id} value={c.id} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-muted-foreground min-w-0 flex-1 text-xs">
-                Arquivo: <span className="break-words">{c.file}</span>
+                Arquivo:{' '}
+                <span className="break-words">{clientFileHint(c, token !== undefined)}</span>
               </p>
               <CopyButton
                 value={snippets[c.id]}
@@ -86,7 +89,7 @@ export function McpConfigBlock({ url, projectName, projectSlug, token }: McpConf
             </div>
             <pre
               tabIndex={0}
-              className="bg-muted max-h-64 overflow-auto rounded-md border p-3 font-mono text-xs"
+              className="bg-muted max-h-64 overflow-auto rounded-md border p-3 font-mono text-xs break-all whitespace-pre-wrap select-all"
               data-testid={`snippet-${c.id}`}
             >
               {snippets[c.id]}
@@ -94,12 +97,24 @@ export function McpConfigBlock({ url, projectName, projectSlug, token }: McpConf
             {c.id === 'claude-desktop' ? (
               <p className="text-muted-foreground text-xs">
                 Requer Node.js 18+ (usa a ponte <code className="font-mono">mcp-remote</code>).
-                Reinicie o Claude Desktop depois de salvar.
+                Reinicie o Claude Desktop depois de salvar. No Windows, se o header não chegar (erro
+                401), veja a variante sem espaços na seção Claude Desktop de{' '}
+                <code className="font-mono">docs/mcp-integration.md</code>.
               </p>
             ) : null}
           </TabsContent>
         ))}
       </Tabs>
+
+      {token !== undefined ? (
+        <p
+          role="note"
+          data-testid="token-file-warning"
+          className="text-score-average text-xs font-medium"
+        >
+          {TOKEN_FILE_WARNING} Guarde-o fora de repositórios.
+        </p>
+      ) : null}
 
       <div className="space-y-2 rounded-md border p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

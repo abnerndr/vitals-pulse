@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useOpenSession, useRetained } from '@/hooks/use-dialog-state';
 import { issueFieldName, normalizeError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { createToken, invalidateTokens, useRevokeToken } from '@/lib/queries/tokens';
@@ -65,11 +66,13 @@ export function CreateTokenDialog({
   onCreated: (token: CreatedToken) => void;
 }) {
   const [pending, setPending] = useState(false);
+  const session = useOpenSession(open);
   return (
     <Dialog open={open} onOpenChange={(o) => !(pending && !o) && onOpenChange(o)}>
       <DialogContent className="sm:max-w-md" data-testid="create-token-dialog">
-        {open ? (
+        {
           <CreateTokenForm
+            key={session}
             projects={projects}
             defaultProjectId={defaultProjectId}
             pending={pending}
@@ -77,7 +80,7 @@ export function CreateTokenDialog({
             onClose={() => onOpenChange(false)}
             onCreated={onCreated}
           />
-        ) : null}
+        }
       </DialogContent>
     </Dialog>
   );
@@ -296,13 +299,14 @@ export function RevokeTokenDialog({
   onClose: () => void;
 }) {
   const revoke = useRevokeToken();
+  const shown = useRetained(token);
   return (
     <Dialog open={token !== null} onOpenChange={(o) => !o && !revoke.isPending && onClose()}>
       <DialogContent data-testid="revoke-dialog">
         <DialogHeader>
           <DialogTitle>Revogar token?</DialogTitle>
           <DialogDescription>
-            {token ? `"${token.name}" ` : ''}deixará de funcionar imediatamente em todos os clientes
+            {shown ? `"${shown.name}" ` : ''}deixará de funcionar imediatamente em todos os clientes
             de IA que o usam. Esta ação não pode ser desfeita.
           </DialogDescription>
         </DialogHeader>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import type { TokenCreatedResponse } from '@vitalspulse/shared';
 import { CopyButton } from '@/components/copy-button';
@@ -29,8 +30,20 @@ export function SecretTokenDialog({
   created: CreatedToken | null;
   onClose: () => void;
 }) {
+  // Esc / X on a secret that is shown only once asks first; the footer button closes directly.
+  const [confirming, setConfirming] = useState(false);
+  function close() {
+    setConfirming(false);
+    onClose();
+  }
   return (
-    <Dialog open={created !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={created !== null}
+      onOpenChange={(open) => {
+        if (open) return;
+        setConfirming(true);
+      }}
+    >
       <DialogContent
         className="max-h-[92dvh] gap-4 overflow-x-hidden overflow-y-auto sm:max-w-2xl grid-cols-[minmax(0,1fr)] [&>*]:min-w-0"
         data-testid="secret-dialog"
@@ -83,11 +96,32 @@ export function SecretTokenDialog({
               token={created.token}
             />
 
-            <DialogFooter>
-              <Button onClick={onClose} data-testid="close-secret">
-                Já copiei, fechar
-              </Button>
-            </DialogFooter>
+            {confirming ? (
+              <div
+                role="alertdialog"
+                aria-labelledby="secret-confirm-title"
+                data-testid="secret-confirm"
+                className="border-destructive/40 bg-destructive/5 space-y-3 rounded-md border p-3"
+              >
+                <p id="secret-confirm-title" className="text-sm font-medium">
+                  Você copiou o token? Ele não será exibido novamente.
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" onClick={() => setConfirming(false)}>
+                    Voltar
+                  </Button>
+                  <Button variant="destructive" onClick={close} data-testid="confirm-close-secret">
+                    Sim, fechar
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <DialogFooter>
+                <Button onClick={close} data-testid="close-secret">
+                  Já copiei, fechar
+                </Button>
+              </DialogFooter>
+            )}
           </>
         ) : null}
       </DialogContent>

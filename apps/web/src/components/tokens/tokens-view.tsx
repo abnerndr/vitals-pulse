@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, Info, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Info, KeyRound, Plus, Trash2 } from 'lucide-react';
 import type { TokenResponse, TokenStatus } from '@vitalspulse/shared';
+import { ErrorStateCard } from '@/components/error-state-card';
+import { RelativeTime } from '@/components/relative-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,8 +27,8 @@ import {
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMounted } from '@/hooks/use-mounted';
-import { API_URL, normalizeError } from '@/lib/api';
-import { formatDate, formatDateTime, formatRelative } from '@/lib/format';
+import { API_URL } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import { mcpEndpoint } from '@/lib/mcp-config';
 import { useMe } from '@/lib/queries/auth';
 import { useProjects } from '@/lib/queries/projects';
@@ -89,18 +91,6 @@ function ProjectFilter({
   );
 }
 
-function Instant({ iso, empty }: { iso: string | null; empty: string }) {
-  if (!iso) return <span className="text-muted-foreground">{empty}</span>;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0}>{formatRelative(iso)}</span>
-      </TooltipTrigger>
-      <TooltipContent>{formatDateTime(iso)}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 function TokensTable({
   tokens,
   isAdmin,
@@ -138,7 +128,7 @@ function TokensTable({
               <StatusBadge status={t.status} />
             </TableCell>
             <TableCell className="whitespace-nowrap">
-              <Instant iso={t.lastUsedAt} empty="Nunca usado" />
+              <RelativeTime iso={t.lastUsedAt} empty="Nunca usado" />
             </TableCell>
             <TableCell className="whitespace-nowrap">
               {t.expiresAt ? (
@@ -281,13 +271,23 @@ function TokensContent() {
           </p>
         </div>
         {isAdmin ? (
-          <Button
-            onClick={() => setCreateOpen(true)}
-            disabled={!canCreate && !projectsPending}
-            data-testid="new-token"
-          >
-            <Plus aria-hidden /> Gerar token
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* a disabled button swallows pointer events: the span carries the tooltip */}
+              <span tabIndex={!canCreate && !projectsPending ? 0 : undefined}>
+                <Button
+                  onClick={() => setCreateOpen(true)}
+                  disabled={!canCreate && !projectsPending}
+                  data-testid="new-token"
+                >
+                  <Plus aria-hidden /> Gerar token
+                </Button>
+              </span>
+            </TooltipTrigger>
+            {!canCreate && !projectsPending ? (
+              <TooltipContent>Crie um projeto primeiro</TooltipContent>
+            ) : null}
+          </Tooltip>
         ) : null}
       </div>
 
@@ -310,18 +310,12 @@ function TokensContent() {
       </div>
 
       {isError && !tokens ? (
-        <Card role="alert">
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <AlertTriangle className="text-destructive size-8" aria-hidden />
-            <h2 className="text-lg font-semibold">Não foi possível carregar os tokens</h2>
-            <p className="text-muted-foreground max-w-md text-sm">
-              {normalizeError(error).message}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-              {isFetching ? 'Tentando…' : 'Tentar de novo'}
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorStateCard
+          title="Não foi possível carregar os tokens"
+          error={error}
+          onRetry={() => refetch()}
+          isFetching={isFetching}
+        />
       ) : !tokens ? (
         <TokensSkeleton />
       ) : tokens.length === 0 ? (

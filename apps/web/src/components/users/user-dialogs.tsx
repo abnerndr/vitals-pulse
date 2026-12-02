@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useOpenSession, useRetained } from '@/hooks/use-dialog-state';
 import { issueFieldName, normalizeError } from '@/lib/api';
 import { generateStrongPassword } from '@/lib/password';
 import { useCreateUser, useUpdateUser } from '@/lib/queries/users';
@@ -38,6 +39,12 @@ const FIELD_MESSAGES = {
 } as const;
 
 type Field = keyof typeof FIELD_MESSAGES;
+
+/** Message of a field error: backend ('server') messages are pt-BR already, schema ones are English. */
+function fieldMessage(error: { type?: string; message?: string } | undefined, field: Field) {
+  if (!error) return undefined;
+  return error.type === 'server' ? error.message : FIELD_MESSAGES[field];
+}
 
 function FieldError({ id, text }: { id: string; text: string | undefined }) {
   if (!text) return null;
@@ -159,17 +166,24 @@ export function NewUserDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const create = useCreateUser();
+  const session = useOpenSession(open);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => !(create.isPending && !o) && onOpenChange(o)}>
       <DialogContent className="sm:max-w-md" data-testid="new-user-dialog">
-        {open ? <NewUserForm onClose={() => onOpenChange(false)} /> : null}
+        <NewUserForm key={session} create={create} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function NewUserForm({ onClose }: { onClose: () => void }) {
-  const create = useCreateUser();
+function NewUserForm({
+  create,
+  onClose,
+}: {
+  create: ReturnType<typeof useCreateUser>;
+  onClose: () => void;
+}) {
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -202,11 +216,7 @@ function NewUserForm({ onClose }: { onClose: () => void }) {
     });
   });
 
-  const msg = (f: Field) => {
-    const e = errors[f];
-    if (!e) return undefined;
-    return e.type === 'server' ? e.message : FIELD_MESSAGES[f];
-  };
+  const msg = (f: Field) => fieldMessage(errors[f], f);
 
   return (
     <>
@@ -308,10 +318,19 @@ export function EditUserDialog({
   onClose: () => void;
 }) {
   const update = useUpdateUser();
+  const shown = useRetained(user);
   return (
     <Dialog open={user !== null} onOpenChange={(o) => !o && !update.isPending && onClose()}>
       <DialogContent className="sm:max-w-md" data-testid="edit-user-dialog">
-        {user ? <EditUserForm key={user.id} user={user} isSelf={isSelf} onClose={onClose} /> : null}
+        {shown ? (
+          <EditUserForm
+            key={shown.id}
+            user={shown}
+            isSelf={isSelf}
+            update={update}
+            onClose={onClose}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -320,13 +339,14 @@ export function EditUserDialog({
 function EditUserForm({
   user,
   isSelf,
+  update,
   onClose,
 }: {
   user: UserResponse;
   isSelf: boolean;
+  update: ReturnType<typeof useUpdateUser>;
   onClose: () => void;
 }) {
-  const update = useUpdateUser();
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -382,16 +402,7 @@ function EditUserForm({
             aria-describedby={errors.name ? 'edit-user-name-error' : undefined}
             {...register('name')}
           />
-          <FieldError
-            id="edit-user-name-error"
-            text={
-              errors.name
-                ? errors.name.type === 'server'
-                  ? errors.name.message
-                  : FIELD_MESSAGES.name
-                : undefined
-            }
-          />
+          <FieldError id="edit-user-name-error" text={fieldMessage(errors.name, 'name')} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="edit-user-role">Papel</Label>
@@ -447,17 +458,27 @@ export function ResetPasswordDialog({
   onClose: () => void;
 }) {
   const update = useUpdateUser();
+  const shown = useRetained(user);
   return (
     <Dialog open={user !== null} onOpenChange={(o) => !o && !update.isPending && onClose()}>
       <DialogContent className="sm:max-w-md" data-testid="reset-password-dialog">
-        {user ? <ResetPasswordForm key={user.id} user={user} onClose={onClose} /> : null}
+        {shown ? (
+          <ResetPasswordForm key={shown.id} user={shown} update={update} onClose={onClose} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ResetPasswordForm({ user, onClose }: { user: UserResponse; onClose: () => void }) {
-  const update = useUpdateUser();
+function ResetPasswordForm({
+  user,
+  update,
+  onClose,
+}: {
+  user: UserResponse;
+  update: ReturnType<typeof useUpdateUser>;
+  onClose: () => void;
+}) {
   const [formError, setFormError] = useState<string | null>(null);
   const {
     control,
@@ -513,16 +534,7 @@ function ResetPasswordForm({ user, onClose }: { user: UserResponse; onClose: () 
               />
             )}
           />
-          <FieldError
-            id="reset-password-error"
-            text={
-              errors.password
-                ? errors.password.type === 'server'
-                  ? errors.password.message
-                  : FIELD_MESSAGES.password
-                : undefined
-            }
-          />
+          <FieldError id="reset-password-error" text={fieldMessage(errors.password, 'password')} />
         </div>
         {formError ? (
           <p role="alert" className="text-destructive text-sm">
@@ -555,7 +567,8 @@ export function ToggleActiveDialog({
   onClose: () => void;
 }) {
   const update = useUpdateUser();
-  const deactivating = user?.isActive ?? true;
+  const shown = useRetained(user);
+  const deactivating = shown?.isActive ?? true;
   return (
     <Dialog open={user !== null} onOpenChange={(o) => !o && !update.isPending && onClose()}>
       <DialogContent data-testid="toggle-active-dialog">
@@ -563,8 +576,8 @@ export function ToggleActiveDialog({
           <DialogTitle>{deactivating ? 'Desativar usuário?' : 'Reativar usuário?'}</DialogTitle>
           <DialogDescription>
             {deactivating
-              ? `${user?.name ?? ''} não conseguirá mais entrar no painel. Os dados dele são mantidos e você pode reativá-lo depois.`
-              : `${user?.name ?? ''} voltará a poder entrar no painel.`}
+              ? `${shown?.name ?? ''} não conseguirá mais entrar no painel. Os dados dele são mantidos e você pode reativá-lo depois.`
+              : `${shown?.name ?? ''} voltará a poder entrar no painel.`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

@@ -5,7 +5,41 @@ import { Check, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 
-/** Clipboard write with a textarea fallback for non-secure contexts. */
+/**
+ * Legacy copy for non-secure contexts (plain http hosts have no navigator.clipboard). The textarea
+ * goes INSIDE the active dialog (a Radix focus trap steals focus from anything outside it) and the
+ * result only counts when the selection really covered the text, so a lost selection is never
+ * reported as copied.
+ */
+function legacyCopy(text: string): boolean {
+  const previous = document.activeElement as HTMLElement | null;
+  const host = previous?.closest('[role="dialog"]') ?? document.body;
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.top = '0';
+  area.style.opacity = '0';
+  host.appendChild(area);
+  let ok = false;
+  try {
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const selected =
+      document.activeElement === area &&
+      area.selectionStart === 0 &&
+      area.selectionEnd === text.length;
+    ok = document.execCommand('copy') && selected;
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  previous?.focus();
+  return ok;
+}
+
+/** Clipboard write; falls back to the legacy path when the async API is unavailable or refuses. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
@@ -15,20 +49,7 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     // fall through to the legacy path
   }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  } catch {
-    return false;
-  }
+  return legacyCopy(text);
 }
 
 interface CopyButtonProps extends Omit<React.ComponentProps<typeof Button>, 'onClick' | 'value'> {
@@ -59,7 +80,9 @@ export function CopyButton({
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 2000);
     } else {
-      toast.error('Não foi possível copiar. Selecione o texto e copie manualmente.');
+      toast.error(
+        'Não foi possível copiar automaticamente. Selecione o texto e copie manualmente (Ctrl+C).',
+      );
     }
   }
 

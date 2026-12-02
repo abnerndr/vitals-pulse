@@ -1,28 +1,48 @@
 /** Client configuration snippets and the suggested prompt for the MCP endpoint (docs/mcp-integration.md). */
 
 export const TOKEN_PLACEHOLDER = 'vps_live_seu_token_aqui';
+export const TOKEN_FILE_WARNING = 'Não versione este arquivo (contém o token).';
+
+/** Where to put the snippet; with a real token only global (non-committable) locations. */
+export function clientFileHint(
+  client: (typeof MCP_CLIENTS)[number],
+  hasRealToken: boolean,
+): string {
+  return hasRealToken ? (client.globalFile ?? client.file) : client.file;
+}
+
 export const PROMPT_PERIOD = '30 dias';
 
 export type McpClientId = 'cursor' | 'claude-desktop' | 'windsurf' | 'antigravity';
 
-export const MCP_CLIENTS: { id: McpClientId; label: string; file: string }[] = [
-  { id: 'cursor', label: 'Cursor', file: '~/.cursor/mcp.json (ou .cursor/mcp.json no projeto)' },
-  {
-    id: 'claude-desktop',
-    label: 'Claude Desktop',
-    file: 'Settings > Developer > Edit Config (claude_desktop_config.json)',
-  },
-  {
-    id: 'windsurf',
-    label: 'Windsurf',
-    file: 'Cascade > MCP Servers > View raw config (mcp_config.json)',
-  },
-  {
-    id: 'antigravity',
-    label: 'Antigravity',
-    file: 'MCP Servers > Manage MCP Servers > View raw config (mcp_config.json)',
-  },
-];
+/**
+ * `file` is where the snippet goes. `globalFile` is used when a real token is shown: project-level
+ * files (e.g. .cursor/mcp.json) are often committed, so only user-global paths are suggested then.
+ */
+export const MCP_CLIENTS: { id: McpClientId; label: string; file: string; globalFile?: string }[] =
+  [
+    {
+      id: 'cursor',
+      label: 'Cursor',
+      file: '~/.cursor/mcp.json (ou .cursor/mcp.json no projeto)',
+      globalFile: '~/.cursor/mcp.json (global)',
+    },
+    {
+      id: 'claude-desktop',
+      label: 'Claude Desktop',
+      file: 'Settings > Developer > Edit Config (claude_desktop_config.json)',
+    },
+    {
+      id: 'windsurf',
+      label: 'Windsurf',
+      file: 'Cascade > MCP Servers > View raw config (mcp_config.json)',
+    },
+    {
+      id: 'antigravity',
+      label: 'Antigravity',
+      file: 'MCP Servers > Manage MCP Servers > View raw config (mcp_config.json)',
+    },
+  ];
 
 /** `<API base>/mcp` (a trailing slash on the base is ignored). */
 export function mcpEndpoint(apiUrl: string): string {

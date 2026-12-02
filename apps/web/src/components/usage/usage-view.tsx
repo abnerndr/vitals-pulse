@@ -2,11 +2,12 @@
 
 import { useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Activity, AlertTriangle, CheckCircle2, Gauge, Gavel, XCircle } from 'lucide-react';
+import { Activity, CheckCircle2, Gauge, Gavel, XCircle } from 'lucide-react';
 import type { UsageResponse } from '@vitalspulse/shared';
+import { ErrorStateCard } from '@/components/error-state-card';
 import { Kpi, usageTone } from '@/components/dashboard/kpi-cards';
 import { PeriodSelector } from '@/components/dashboard/dashboard-view';
-import { Button } from '@/components/ui/button';
+import {} from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -17,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { normalizeError } from '@/lib/api';
+import {} from '@/lib/api';
 import { formatNumber, formatPercent, ratioOf } from '@/lib/format';
 import { parseDashboardPeriod } from '@/lib/queries/dashboard';
 import { useUsage } from '@/lib/queries/usage';
@@ -254,36 +255,33 @@ export function UsageView() {
     return (
       <div className="space-y-6">
         <Header />
-        <Card role="alert">
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <AlertTriangle className="text-destructive size-8" aria-hidden />
-            <h2 className="text-lg font-semibold">Não foi possível carregar o consumo</h2>
-            <p className="text-muted-foreground max-w-md text-sm">
-              {normalizeError(error).message}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-              {isFetching ? 'Tentando…' : 'Tentar de novo'}
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorStateCard
+          title="Não foi possível carregar o consumo"
+          error={error}
+          onRetry={() => refetch()}
+          isFetching={isFetching}
+        />
       </div>
     );
   }
 
+  // keepPreviousData: describe the period of the data on screen, not the one just selected.
+  const shownDays = data.psi.byDay.length;
+
   return (
     <div className="space-y-6">
-      <Header action={<PeriodSelector days={days} onChange={setDays} />} />
+      <Header action={<PeriodSelector days={days} onChange={setDays} label="Período" />} />
       <div className={cn('space-y-6', isFetching && 'opacity-70 transition-opacity')}>
         <Kpis data={data} />
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="min-w-0 lg:col-span-2">
-            <PsiPerDayChart psi={data.psi} days={days} />
+            <PsiPerDayChart psi={data.psi} days={shownDays} />
           </div>
           <div className="min-w-0">
             <TriggerSplitChart psi={data.psi} />
           </div>
         </div>
-        <McpByToolChart mcp={data.mcp} days={days} />
+        <McpByToolChart mcp={data.mcp} days={shownDays} />
         <div className="grid gap-4 lg:grid-cols-2">
           <ByProjectTable rows={data.mcp.byProject} />
           <ByTokenTable rows={data.mcp.byToken} />
