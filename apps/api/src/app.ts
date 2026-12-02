@@ -71,7 +71,8 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   // /mcp (bearer token, own Origin allowlist) and /health are not under /api.
   app.addHook('onRequest', async (request) => {
     if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) return;
-    if (!request.url.startsWith('/api/')) return;
+    // Scope on the matched route (the router decodes %61pi, a raw URL prefix check would miss it).
+    if (!request.routeOptions.url?.startsWith('/api/')) return;
     const origin = request.headers.origin;
     if (origin !== undefined) {
       let normalized: string | undefined;

@@ -48,6 +48,14 @@ describe('same-site CSRF guard on state-changing /api requests', () => {
     ).toBe(403);
   });
 
+  it('cannot be bypassed with percent-encoded paths', async () => {
+    const foreign = { cookie, origin: 'https://evil.example' };
+    for (const url of ['/%61pi/auth/logout', '/%61%70%69/items/nope/run']) {
+      const res = await app.inject({ method: 'POST', url, headers: foreign });
+      expect(res.statusCode).toBe(403);
+    }
+  });
+
   it('accepts the WEB_ORIGIN (normal handling, here 404 for an unknown item)', async () => {
     expect((await run({ origin: WEB })).statusCode).toBe(404);
     expect((await run({ origin: `${WEB}/` })).statusCode).toBe(404);
