@@ -13,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // suppressHydrationWarning: next-themes sets the theme class on <html> before hydration.
     <html
-      lang="en"
+      lang="pt-BR"
       suppressHydrationWarning
       className={`${fontSans.variable} ${fontMono.variable}`}
     >
