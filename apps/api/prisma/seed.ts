@@ -5,7 +5,6 @@ import { hashPassword } from '../src/lib/password.js';
 import { SeedConfigError, ensureAdmin, parseSeedEnv } from '../src/lib/seed-admin.js';
 
 async function main(): Promise<void> {
-  const input = parseSeedEnv(process.env);
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString)
     throw new SeedConfigError('Missing required environment variables: DATABASE_URL');
@@ -13,18 +12,20 @@ async function main(): Promise<void> {
   try {
     const result = await ensureAdmin(
       {
+        hasActiveAdmin: async () =>
+          (await prisma.user.count({ where: { role: 'ADMIN', isActive: true } })) > 0,
         findByEmail: (email) => prisma.user.findUnique({ where: { email }, select: { id: true } }),
         createAdmin: async (data) => {
           await prisma.user.create({ data: { ...data, role: 'ADMIN' } });
         },
       },
-      input,
+      () => parseSeedEnv(process.env),
       hashPassword,
     );
     console.log(
       result === 'created'
-        ? `Seed: created ADMIN user ${input.email}`
-        : `Seed: user ${input.email} already exists, nothing to do`,
+        ? 'Seed: created the initial ADMIN user'
+        : 'Seed: an admin (or the seed user) already exists, nothing to do',
     );
   } finally {
     await prisma.$disconnect();

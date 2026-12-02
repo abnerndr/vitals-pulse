@@ -10,6 +10,8 @@ const env = {
 };
 
 const repo = {
+  hasActiveAdmin: async () =>
+    (await prisma.user.count({ where: { role: 'ADMIN', isActive: true } })) > 0,
   findByEmail: (email: string) =>
     prisma.user.findUnique({ where: { email }, select: { id: true } }),
   createAdmin: async (data: { name: string; email: string; passwordHash: string }) => {
@@ -28,9 +30,9 @@ describe('seed admin against the real database', () => {
 
   it('is idempotent: one ADMIN with an argon2id hash, second run is a no-op', async () => {
     const input = parseSeedEnv(env);
-    expect(await ensureAdmin(repo, input, hashPassword)).toBe('created');
+    expect(await ensureAdmin(repo, () => input, hashPassword)).toBe('created');
     const first = await prisma.user.findMany();
-    expect(await ensureAdmin(repo, input, hashPassword)).toBe('exists');
+    expect(await ensureAdmin(repo, () => input, hashPassword)).toBe('exists');
     const second = await prisma.user.findMany();
 
     expect(second).toHaveLength(1);

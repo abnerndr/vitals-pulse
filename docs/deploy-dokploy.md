@@ -46,16 +46,27 @@ nas obrigatórias: o deploy falha cedo, com mensagem clara, se alguma faltar.
 | `JWT_SECRET`            |  Sim   | `openssl rand -base64 48`              | Segredo do JWT (mínimo 32 caracteres; o valor de exemplo `replace-with...` é recusado em produção). |
 | `WEB_ORIGIN`            |  Sim   | `https://vitals.seudominio.com`        | Origem exata do web (CORS com credenciais). Sem barra final.                                        |
 | `NEXT_PUBLIC_API_URL`   |  Sim   | `https://api-vitals.seudominio.com`    | URL pública da API vista pelo navegador. **Embutida no build** do web.                              |
-| `SEED_ADMIN_NAME`       |  Sim   | `Admin`                                | Nome do administrador inicial.                                                                      |
-| `SEED_ADMIN_EMAIL`      |  Sim   | `voce@seudominio.com`                  | E-mail do administrador inicial.                                                                    |
-| `SEED_ADMIN_PASSWORD`   |  Sim   | (senha forte)                          | Senha do administrador inicial (só usada se o usuário ainda não existir).                           |
+| `SEED_ADMIN_NAME`       | 1º deploy | `Admin`                             | Nome do administrador inicial (bootstrap).                                                          |
+| `SEED_ADMIN_EMAIL`      | 1º deploy | `voce@seudominio.com`                  | E-mail do administrador inicial.                                                                    |
+| `SEED_ADMIN_PASSWORD`   | 1º deploy | (senha forte)                       | Senha do administrador inicial (bootstrap).                                                         |
 | `GOOGLE_PSI_API_KEY`    |  Não   | `AIza...`                              | Sem chave, a Google aplica uma cota compartilhada muito pequena (erros 429).                        |
 | `PSI_MAX_CONCURRENCY`   |  Não   | `2` (1 a 10)                           | Execuções PSI simultâneas.                                                                          |
 | `PSI_REQUEST_TIMEOUT_MS`|  Não   | `60000`                                | Timeout por chamada ao PSI.                                                                         |
 | `TRUST_PROXY`           |  Não   | `true`                                 | Já `true` no compose (atrás do Traefik). Necessário para o rate limit do login ver o IP real.       |
-| `COOKIE_DOMAIN`         |  Não   | vazio, ou `.seudominio.com`            | Domínio do cookie de sessão (veja Troubleshooting).                            |
+| `COOKIE_DOMAIN`         |  Sim   | `.seudominio.com`                      | Domínio pai de web e API (veja o aviso abaixo).                                                     |
 | `MCP_ALLOWED_ORIGINS`   |  Não   | vazio                                  | Lista (vírgula) de Origins de **navegador** aceitas em `/mcp`. Vazio = só clientes sem `Origin`.    |
 
+> **Aviso: `COOKIE_DOMAIN` é obrigatório** na topologia documentada (web em `vitals.seudominio.com`, API em
+> `api-vitals.seudominio.com`). A API grava o cookie de sessão `vp_session`; sem `COOKIE_DOMAIN` ele fica
+> restrito ao host da API (host-only) e o `proxy.ts` do web, que só verifica a presença do cookie, nunca o
+> enxerga: o login conclui, mas o usuário é redirecionado de volta para `/login`. Use o domínio pai comum aos
+> dois hosts, com ponto inicial (`.seudominio.com`). Em desenvolvimento local (`localhost`) deixe vazio.
+>
+> **Admin inicial (`SEED_ADMIN_*`)**: servem só para o bootstrap. O seed cria o administrador **apenas se
+> não existir nenhum ADMIN ativo** no banco; depois do primeiro boot você pode alterar ou remover essas
+> variáveis (o seed passa a ignorá-las). Se o banco estiver sem admin e as variáveis faltarem, o start falha
+> com mensagem clara.
+>
 > **Aviso: senha do Postgres.** O compose monta `DATABASE_URL` a partir de `POSTGRES_*`, inserindo
 > `POSTGRES_PASSWORD` **sem escapar** na URL. Use apenas letras e números (ex.: `openssl rand -hex 24`).
 > Caracteres como `@ : / ? # %` quebram a conexão (erro `P1001`/URL inválida).
@@ -83,8 +94,8 @@ para as migrations) durante o build, não a cada start. Ao iniciar, o entrypoint
 (`docker/api-entrypoint.sh`) executa, nesta ordem, parando no primeiro erro:
 
 1. `prisma migrate deploy`: aplica as migrations em `apps/api/prisma/migrations`;
-2. seed **idempotente** do administrador (`node dist-seed/prisma/seed.js`): cria o usuário
-   `SEED_ADMIN_EMAIL` só se não existir, nunca sobrescreve;
+2. seed **idempotente** do administrador (`node dist-seed/prisma/seed.js`): só cria o usuário
+   `SEED_ADMIN_EMAIL` se não houver nenhum ADMIN ativo; nunca sobrescreve usuários;
 3. `node dist/server.js`: sobe a API, com o scheduler de crons e o endpoint `/mcp`.
 
 A API só fica `healthy` depois disso, e o `web` só inicia quando a API está `healthy`.
@@ -118,17 +129,20 @@ dentro de cada processo da API: com 2 ou mais réplicas, **cada job agendado do 
 
 - **Atualizar**: faça push no branch configurado e clique em **Deploy** (ou ative *Autodeploy* via webhook).
   As migrations rodam no start da API. O banco fica no volume `postgres_data` e sobrevive a redeploys.
-- **Rollback**: use **Rollback/Deployments** do Dokploy, ou faça `git revert` e novo deploy. Atenção: migrations
+- **Rollback**: use o rollback do Dokploy, se disponível; senão `git revert` + **Deploy**. Atenção: migrations
   são apenas "para frente"; se uma versão aplicou uma migration, voltar o código não desfaz o schema.
   Faça um backup antes de atualizar versões com migrations novas.
 
 ## Backup do Postgres
 
 ```bash
-# Backup (no servidor; ajuste o nome do container com `docker ps | grep postgres`)
-docker exec -t <container-postgres> pg_dump -U vitalspulse -d vitalspulse -Fc > vitalspulse_$(date +%F).dump
+# Backup (no servidor; ache o container com `docker ps | grep postgres`).
+# SEM -t: um TTY corromperia o dump binário. Usuário/banco: seus POSTGRES_USER/POSTGRES_DB
+# (padrões: vitalspulse/vitalspulse).
+docker exec <container-postgres> pg_dump -U vitalspulse -d vitalspulse -Fc > vitalspulse_$(date +%F).dump
 
-# Restore em um banco vazio
+# Restore: PARE o serviço api antes (Dokploy: Stop no serviço, ou `docker stop <container-api>`),
+# pois --clean derruba e recria objetos; reinicie a api depois.
 docker exec -i <container-postgres> pg_restore -U vitalspulse -d vitalspulse --clean --if-exists < vitalspulse_2026-01-01.dump
 ```
 
@@ -138,9 +152,10 @@ Agende o `pg_dump` (cron do servidor ou *Schedules* do Dokploy) e copie os arqui
 
 | Sintoma | Causa provável | O que fazer |
 | :------ | :------------- | :---------- |
-| Container `api` reinicia com `P1001` (`Can't reach database server`) | Postgres ainda inicializando, `POSTGRES_PASSWORD` com caracteres não URL-safe, ou usuário/senha mudados depois da criação do volume | Confira os logs do `postgres`; use senha hex; lembre que o Postgres só aplica `POSTGRES_PASSWORD` na **primeira** criação do volume |
+| `api` reinicia com `P1001` (`Can't reach database server`) | Postgres fora do ar/ainda inicializando ou host errado | Confira os logs do `postgres` e o healthcheck |
+| `api` reinicia com `P1000` (`Authentication failed`) ou `P1013` (URL inválida) | Senha com caracteres não URL-safe (`P1013`) ou senha diferente da gravada no volume (`P1000`): o Postgres só aplica `POSTGRES_PASSWORD` na **primeira** criação do volume | Use senha hex; para trocar a senha depois, altere-a no banco (`ALTER USER`) ou recrie o volume (apaga dados) |
 | Falha com `Invalid environment: ...` | Variável inválida (ex.: `JWT_SECRET` curto, `WEB_ORIGIN` sem `https://`, `PSI_API_BASE_URL` definida) | Corrija na aba Environment e faça redeploy |
-| Login "funciona" mas as telas dão `401` | Cookie de sessão não está sendo enviado: `WEB_ORIGIN` diferente da origem real do web, HTTPS desligado (o cookie é `Secure`), ou `COOKIE_DOMAIN` incorreto | Web e API devem ser **subdomínios do mesmo site** (`vitals.` e `api-vitals.` do mesmo domínio): o cookie é `SameSite=Lax` e não é enviado entre sites diferentes. Defina `COOKIE_DOMAIN=.seudominio.com` se quiser compartilhar entre subdomínios e confira que ambos usam HTTPS |
+| Login conclui mas o usuário volta para `/login` (ou telas dão `401`) | `COOKIE_DOMAIN` vazio ou que não é domínio pai dos dois hosts (cookie host-only da API não chega ao web); também: HTTPS desligado (cookie `Secure`) ou `WEB_ORIGIN` diferente da origem real | Defina `COOKIE_DOMAIN=.seudominio.com` (pai de `vitals.` e `api-vitals.`), use HTTPS nos dois e redeploy da API. Web e API devem ser subdomínios do **mesmo site** (cookie `SameSite=Lax`) |
 | Erro de CORS no navegador | `WEB_ORIGIN` não bate exatamente com a origem (esquema, host, porta, sem barra final) | Ajuste `WEB_ORIGIN` e redeploy da API |
 | Muitos `429` ao coletar | Cota PSI esgotada (sem `GOOGLE_PSI_API_KEY`, ou concorrência alta) | Configure a chave ([guia](./google-pagespeed-setup.md)) e/ou reduza `PSI_MAX_CONCURRENCY` |
 | Cliente MCP recebe `403` | Requisição com cabeçalho `Origin` fora de `MCP_ALLOWED_ORIGINS` (clientes de navegador) | Adicione a origem em `MCP_ALLOWED_ORIGINS`; clientes CLI/desktop sem `Origin` não precisam. Veja [mcp-integration.md](./mcp-integration.md) |
@@ -158,7 +173,8 @@ Agende o `pg_dump` (cron do servidor ou *Schedules* do Dokploy) e copie os arqui
 
 - **API** (`node:22-slim`): build multi-stage; `pnpm deploy --prod` gera um `node_modules` só de produção.
   O cliente Prisma é versionado (`src/generated/prisma`, WASM query compiler), então **não há `prisma generate`
-  nem query engine**. Só o `prisma migrate deploy` precisa do *schema-engine*
+  nem query engine** na imagem (o `generate` também precisa baixar o schema-engine): após mudar o `schema.prisma`,
+  regenere (`pnpm --filter @vitalspulse/api db:generate`) e **commite o cliente**. Só o `prisma migrate deploy` precisa do *schema-engine*
   (`debian-openssl-3.0.x`, com `openssl` instalado na imagem), baixado no **build** (`prisma --version`); o build
   falha se o binário não existir. Roda como usuário `node`, com `tini` como PID 1 e `HEALTHCHECK` em `/health`.
 - **Web** (`node:22-slim`): Next.js `standalone` (servidor em `apps/web/server.js`), usuário `node`,

@@ -25,7 +25,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    networks: [internal]
+    networks:
+      internal:
+        aliases: [vitalspulse-db]
 
   api:
     build:
@@ -41,15 +43,19 @@ services:
       # Built from the Postgres variables. POSTGRES_PASSWORD is interpolated RAW into the URL, so it
       # must be URL-safe (letters/digits only, e.g. `openssl rand -hex 24`); characters such as
       # @ : / ? # % would break the connection string.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-vitalspulse}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vitalspulse}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vitalspulse}:${POSTGRES_PASSWORD}@vitalspulse-db:5432/${POSTGRES_DB:-vitalspulse}?schema=public
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (openssl rand -base64 48)}
       # Behind Traefik: needed so the login rate limiter sees the real client IP.
       TRUST_PROXY: ${TRUST_PROXY:-true}
-      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      # REQUIRED: parent domain of the web and api hosts (e.g. .seudominio.com). Without it the
+      # session cookie is host-only on the api host and the web (proxy.ts) never sees it -> login loop.
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:?COOKIE_DOMAIN is required, e.g. .seudominio.com}
       WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required (https://vitals.seudominio.com)}
-      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:?SEED_ADMIN_NAME is required}
-      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?SEED_ADMIN_EMAIL is required}
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is required}
+      # Bootstrap only: the seed creates this admin ONLY when the database has no active ADMIN.
+      # Required on the first deploy; may be rotated/removed afterwards (seed then skips).
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       GOOGLE_PSI_API_KEY: ${GOOGLE_PSI_API_KEY:-}
       PSI_MAX_CONCURRENCY: ${PSI_MAX_CONCURRENCY:-2}
       PSI_REQUEST_TIMEOUT_MS: ${PSI_REQUEST_TIMEOUT_MS:-60000}
@@ -73,6 +79,8 @@ services:
       start_period: 60s
     expose:
       - '3333'
+    labels:
+      - traefik.docker.network=dokploy-network
     networks: [internal, dokploy-network]
 
   web:
@@ -99,6 +107,8 @@ services:
       start_period: 20s
     expose:
       - '3000'
+    labels:
+      - traefik.docker.network=dokploy-network
     networks: [internal, dokploy-network]
 
 networks:

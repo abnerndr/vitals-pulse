@@ -3,6 +3,9 @@
 # (idempotent), then start the server. Any failure aborts the container (set -e).
 set -eu
 
+# Allow `docker run <image> <cmd>` / `docker exec`-style overrides (e.g. sh) without migrating.
+[ "$#" -gt 0 ] && exec "$@"
+
 echo "[entrypoint] prisma migrate deploy"
 prisma migrate deploy
 
