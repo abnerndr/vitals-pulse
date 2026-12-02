@@ -49,7 +49,9 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
     });
   }
 
-  async function fire(item: SchedulableItem): Promise<void> {
+  async function fire(item: SchedulableItem, job: () => ScheduledTask | undefined): Promise<void> {
+    // A PATCH may have replaced this job while it was running: only the current job may touch state.
+    const isCurrent = () => jobs.get(item.id) === job();
     try {
       await deps.runItem(item.id, { trigger: 'CRON' });
     } catch (err) {
@@ -57,7 +59,7 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
         logger.info(`cron: item ${item.id} already running, skipping this tick`);
       } else if (err instanceof HttpError && err.statusCode === 404) {
         logger.info(`cron: item ${item.id} no longer exists, removing its job`);
-        remove(item.id);
+        if (isCurrent()) remove(item.id);
         return;
       } else {
         logger.error(
@@ -66,7 +68,7 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
       }
     }
     try {
-      if (jobs.has(item.id)) await refreshNextRunAt(item);
+      if (isCurrent()) await refreshNextRunAt(item);
     } catch (err) {
       logger.error(
         `cron: nextRunAt update failed for item ${item.id}: ${err instanceof Error ? err.message : String(err)}`,
@@ -78,10 +80,14 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
     remove(item.id);
     if (!item.isActive) return;
     const snapshot = { ...item };
-    const job = cron.schedule(snapshot.cronExpression, () => fire(snapshot), {
-      timezone: snapshot.timezone,
-      name: `item:${snapshot.id}`,
-    });
+    const job: ScheduledTask = cron.schedule(
+      snapshot.cronExpression,
+      () => fire(snapshot, () => job),
+      {
+        timezone: snapshot.timezone,
+        name: `item:${snapshot.id}`,
+      },
+    );
     jobs.set(snapshot.id, job);
   }
 

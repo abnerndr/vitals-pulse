@@ -112,4 +112,20 @@ describe('CronScheduler', () => {
     await scheduler.getJob(item.id)!.execute();
     expect(scheduler.has(item.id)).toBe(false);
   });
+
+  it('a stale job (replaced by upsert while running) does not overwrite nextRunAt', async () => {
+    const item = await seed();
+    let finishRun!: () => void;
+    runItem.mockReturnValueOnce(new Promise<void>((r) => (finishRun = r)));
+    scheduler.upsert(spec(item.id));
+    const running = scheduler.getJob(item.id)!.execute();
+    await vi.waitFor(() => expect(runItem).toHaveBeenCalled());
+
+    scheduler.upsert(spec(item.id, { cronExpression: '0 9 * * *' })); // PATCH replaces the job
+    await prisma.monitoredItem.update({ where: { id: item.id }, data: { nextRunAt: null } });
+    finishRun();
+    await running;
+    const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
+    expect(row.nextRunAt).toBeNull();
+  });
 });

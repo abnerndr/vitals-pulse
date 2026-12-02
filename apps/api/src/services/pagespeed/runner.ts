@@ -108,7 +108,7 @@ export function createRunner(deps: RunnerDeps) {
     }
   }
 
-  /** 404 (item) and 400 (SSRF) checks shared by runItem and assertRunnable. */
+  /** Item lookup (404), SSRF check (400) and lock keys. */
   async function loadItem(itemId: string) {
     const item = await prisma.monitoredItem.findUnique({ where: { id: itemId } });
     if (!item) throw new HttpError(404, 'Item não encontrado');
@@ -122,54 +122,69 @@ export function createRunner(deps: RunnerDeps) {
   const isLocked = (keys: string[]) => keys.some((k) => running.has(k));
 
   /**
-   * Synchronous pre-flight for callers that answer before the run finishes (manual run, 202):
-   * throws the same HttpError 404/400/409 runItem would throw, without starting anything.
+   * Starts a run: loads the item (404), SSRF-checks it (400), takes the lock (409) and persists
+   * lastStatus=RUNNING, then resolves with `done` (the run itself, still in flight). Callers that
+   * answer before the run finishes (manual run, 202) await `begin` and attach a catch to `done`.
+   * Google failures are recorded as ERROR runs, never thrown; `done` rejects only on unexpected
+   * internal failures (the item is then marked ERROR).
    */
-  async function assertRunnable(itemId: string): Promise<void> {
-    const { keys } = await loadItem(itemId);
-    if (isLocked(keys)) throw new HttpError(409, 'Execução já em andamento');
-  }
-
-  /**
-   * Runs the item's strategies (BOTH = MOBILE then DESKTOP). Google failures are recorded as ERROR runs,
-   * never thrown. Throws only HttpError 404 (item), 400 (SSRF) and 409 (already running).
-   */
-  async function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
+  async function begin(
+    itemId: string,
+    opts: RunOptions,
+  ): Promise<{ done: Promise<PagespeedRun[]> }> {
     const { item, safeUrl, strategies, keys } = await loadItem(itemId);
     if (isLocked(keys)) throw new HttpError(409, 'Execução já em andamento');
     keys.forEach((k) => running.add(k));
+    const release = () => keys.forEach((k) => running.delete(k));
 
     try {
       await prisma.monitoredItem.update({
         where: { id: item.id },
         data: { lastStatus: 'RUNNING' },
       });
-      const runs: PagespeedRun[] = [];
-      try {
-        for (const strategy of strategies) {
-          runs.push(await runStrategy({ ...item, url: safeUrl }, strategy, opts));
-        }
-        await prisma.monitoredItem.update({
-          where: { id: item.id },
-          data: {
-            lastStatus: runs.every((r) => r.status === 'SUCCESS') ? 'SUCCESS' : 'ERROR',
-            lastRunAt: new Date(),
-          },
-        });
-      } catch (e) {
-        // Never leave the item stuck in RUNNING.
-        await prisma.monitoredItem
-          .update({ where: { id: item.id }, data: { lastStatus: 'ERROR', lastRunAt: new Date() } })
-          .catch(() => undefined);
-        throw e;
-      }
-      return runs;
-    } finally {
-      keys.forEach((k) => running.delete(k));
+    } catch (e) {
+      release();
+      throw e;
     }
+
+    const done = (async () => {
+      try {
+        const runs: PagespeedRun[] = [];
+        try {
+          for (const strategy of strategies) {
+            runs.push(await runStrategy({ ...item, url: safeUrl }, strategy, opts));
+          }
+          await prisma.monitoredItem.update({
+            where: { id: item.id },
+            data: {
+              lastStatus: runs.every((r) => r.status === 'SUCCESS') ? 'SUCCESS' : 'ERROR',
+              lastRunAt: new Date(),
+            },
+          });
+        } catch (e) {
+          // Never leave the item stuck in RUNNING.
+          await prisma.monitoredItem
+            .update({
+              where: { id: item.id },
+              data: { lastStatus: 'ERROR', lastRunAt: new Date() },
+            })
+            .catch(() => undefined);
+          throw e;
+        }
+        return runs;
+      } finally {
+        release();
+      }
+    })();
+    return { done };
   }
 
-  return { runItem, assertRunnable };
+  /** Runs the item and waits for completion. Throws only HttpError 404, 400 (SSRF) and 409 (lock). */
+  async function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
+    return (await begin(itemId, opts)).done;
+  }
+
+  return { runItem, begin };
 }
 
 export type Runner = ReturnType<typeof createRunner>;

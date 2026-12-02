@@ -9,6 +9,7 @@ import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { lastPerformanceByProject } from '../lib/stats.js';
 import { parseWith } from '../lib/validate.js';
+import type { CronScheduler } from '../services/scheduler.js';
 
 const NOT_FOUND = 'Projeto não encontrado';
 const MAX_SLUG = 60;
@@ -70,7 +71,10 @@ function toDetail(p: ProjectRow, avg: Map<string, number>): ProjectDetail {
 
 const include = { _count: { select: { items: true } } } as const;
 
-export const projectRoutes: FastifyPluginAsync = async (app) => {
+export const projectRoutes: FastifyPluginAsync<{ scheduler?: CronScheduler | undefined }> = async (
+  app,
+  opts,
+) => {
   // Any authenticated user (ADMIN and MEMBER) may manage projects (spec §3.4).
   const auth = { preHandler: [app.requireAuth] };
 
@@ -146,11 +150,23 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
 
   // Items, runs and tokens go away via ON DELETE CASCADE; usage_logs keep rows (SET NULL).
   app.delete<{ Params: { slug: string } }>('/api/projects/:slug', auth, async (request, reply) => {
+    // Items cascade with the project: drop their cron jobs too (ids must be read before the delete).
+    const itemIds = (
+      await prisma.monitoredItem.findMany({
+        where: { project: { slug: request.params.slug } },
+        select: { id: true },
+      })
+    ).map((i) => i.id);
     try {
       await prisma.project.delete({ where: { slug: request.params.slug } });
     } catch (err) {
       if (isCode(err, 'P2025')) throw new HttpError(404, NOT_FOUND);
       throw err;
+    }
+    try {
+      for (const id of itemIds) opts.scheduler?.remove(id);
+    } catch (err) {
+      request.log.error({ err }, 'cron scheduler sync failed');
     }
     return reply.code(204).send();
   });

@@ -12,6 +12,7 @@ describe('summarizeCron', () => {
     ['*/15 * * * *', 'A cada 15 minutos'],
     ['* * * * *', 'A cada minuto'],
     ['0 * * * *', 'A cada hora'],
+    ['5 * * * *', 'A cada hora, no minuto 5'],
     ['0 8 * * 1-5', 'Seg a Sex às 08:00 (America/Sao_Paulo)'],
     ['0 8 * * 0', 'Dom às 08:00 (America/Sao_Paulo)'],
     ['0 8 * * 7,1', 'Seg, Dom às 08:00 (America/Sao_Paulo)'],

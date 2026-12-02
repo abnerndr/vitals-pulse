@@ -230,10 +230,9 @@ describe('items API', () => {
       expect(first.statusCode).toBe(202);
       expect(first.json()).toEqual({ status: 'RUNNING' });
 
-      await vi.waitFor(async () => {
-        const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
-        expect(row.lastStatus).toBe('RUNNING');
-      });
+      // lock held and RUNNING persisted by the time the 202 arrives (no polling needed)
+      const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
+      expect(row.lastStatus).toBe('RUNNING');
       expect((await call('POST', `/api/items/${item.id}/run`)).statusCode).toBe(409);
 
       release!();
@@ -244,6 +243,21 @@ describe('items API', () => {
       expect(await prisma.pagespeedRun.count({ where: { itemId: item.id } })).toBe(2);
     });
 
+    it('two concurrent POST /run: exactly one 202 and one 409', async () => {
+      const { item } = await create();
+      gate = new Promise<void>((r) => (release = r));
+      const [a, b] = await Promise.all([
+        call('POST', `/api/items/${item.id}/run`),
+        call('POST', `/api/items/${item.id}/run`),
+      ]);
+      expect([a.statusCode, b.statusCode].sort()).toEqual([202, 409]);
+      release!();
+      await vi.waitFor(async () => {
+        const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
+        expect(row.lastStatus).toBe('SUCCESS');
+      });
+    });
+
     it('404 unknown item; 400 when the stored URL became private', async () => {
       expect((await call('POST', '/api/items/nope/run')).statusCode).toBe(404);
       const { item } = await create();
@@ -252,6 +266,17 @@ describe('items API', () => {
         data: { url: 'http://10.0.0.1/' },
       });
       expect((await call('POST', `/api/items/${item.id}/run`)).statusCode).toBe(400);
+    });
+  });
+
+  describe('project deletion', () => {
+    it('removes the cron jobs of the deleted project items', async () => {
+      const { item } = await create();
+      const { item: other } = await create({ label: 'B' });
+      expect(scheduler.size).toBe(2);
+      expect((await call('DELETE', `/api/projects/${slug}`)).statusCode).toBe(204);
+      expect(scheduler.has(item.id)).toBe(false);
+      expect(scheduler.has(other.id)).toBe(false);
     });
   });
 

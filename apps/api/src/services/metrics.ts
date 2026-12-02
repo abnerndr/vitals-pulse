@@ -18,6 +18,7 @@ export interface ResolvedRange {
   end: Date;
   previousStart: Date;
   previousEnd: Date;
+  timezone: string;
 }
 
 const PRESET_DAYS: Record<Exclude<Period, 'custom'>, number> = {
@@ -58,7 +59,7 @@ export async function resolveRange(
       localMidnight('now', 1, tz),
       localMidnight('now', -(2 * days - 1), tz),
     ]);
-    return { start, end, previousStart, previousEnd: start };
+    return { start, end, previousStart, previousEnd: start, timezone: tz };
   }
   if (!startDate || !endDate) throw new HttpError(400, 'startDate e endDate são obrigatórios');
   const start = DATE_ONLY.test(startDate)
@@ -71,6 +72,7 @@ export async function resolveRange(
     end,
     previousStart: new Date(start.getTime() - (end.getTime() - start.getTime())),
     previousEnd: start,
+    timezone: tz,
   };
 }
 
@@ -168,7 +170,7 @@ async function series(
   // Prisma stores UTC `timestamp(3)` (no zone): convert to local wall-clock before bucketing.
   const rows = await prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
     SELECT to_char(date_trunc(${granularity}::text,
-             ("executedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text), 'YYYY-MM-DD') AS bucket,
+             ("executedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${f.range.timezone}::text), 'YYYY-MM-DD') AS bucket,
            (avg("performanceScore"))::float8 AS performance,
            (avg("accessibilityScore"))::float8 AS accessibility,
            (avg("bestPracticesScore"))::float8 AS "bestPractices",
@@ -255,7 +257,7 @@ export async function getProjectMetrics(
       previousEnd: range.previousEnd.toISOString(),
     },
     current: current.out,
-    previous: previous.out,
+    previous: { ...previous.out, runsCount: previous.count },
     delta,
     runsCount: current.count,
     granularity,

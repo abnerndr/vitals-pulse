@@ -5,7 +5,11 @@ import { runItem } from './services/pagespeed/runner.js';
 import { createScheduler, sweepStaleRunning } from './services/scheduler.js';
 
 const env = loadEnv();
-const scheduler = createScheduler({ runItem });
+// `app` is assigned right below; the logger is only called after that.
+const scheduler = createScheduler({
+  runItem,
+  logger: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) },
+});
 const app = await buildApp({ env, scheduler });
 
 try {

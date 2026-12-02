@@ -73,13 +73,13 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(healthRoutes);
   await app.register(authRoutes, { loginRateLimitMax: opts.loginRateLimitMax ?? 10 });
   await app.register(userRoutes);
-  await app.register(projectRoutes);
+  await app.register(projectRoutes, { scheduler: opts.scheduler });
   await app.register(dashboardRoutes);
   await app.register(usageRoutes);
   // Resolved lazily so apps that never trigger a run (and tests) don't need PSI configuration.
   const runner: Runner = opts.runner ?? {
     runItem: (id, o) => getDefaultRunner().runItem(id, o),
-    assertRunnable: (id) => getDefaultRunner().assertRunnable(id),
+    begin: (id, o) => getDefaultRunner().begin(id, o),
   };
   await app.register(itemRoutes, { runner, scheduler: opts.scheduler, lookup: opts.lookup });
   await app.register(metricsRoutes);

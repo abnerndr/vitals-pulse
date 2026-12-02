@@ -91,7 +91,8 @@ export const projectMetricsSchema = z.object({
     previousEnd: dateTime,
   }),
   current: metricsAveragesSchema,
-  previous: metricsAveragesSchema,
+  /** Same averages plus how many SUCCESS runs they come from. */
+  previous: metricsAveragesSchema.extend({ runsCount: z.number().int().min(0) }),
   /** current - previous, null when either side is null. */
   delta: metricsAveragesSchema,
   runsCount: z.number().int().min(0),

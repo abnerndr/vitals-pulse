@@ -144,6 +144,7 @@ describe('GET /api/projects/:slug/metrics', () => {
     expect(body.current.cls).toBe(0.2);
     expect(body.current.inpMs).toBe(300);
     expect(body.previous.performance).toBe(50);
+    expect(body.previous.runsCount).toBe(1);
     expect(body.delta.performance).toBe(20);
     expect(body.delta.lcpMs).toBe(-1500);
     expect(body.delta.cls).toBeNull(); // previous has no cls

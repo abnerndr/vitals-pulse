@@ -47,7 +47,7 @@ export function summarizeCron(expression: string, timezone?: string): string {
     if (min === '*') return 'A cada minuto';
     const m = min.match(/^\*\/(\d+)$/);
     if (m) return Number(m[1]) === 1 ? 'A cada minuto' : `A cada ${m[1]} minutos`;
-    if (INT.test(min) && min === '0') return 'A cada hora';
+    if (INT.test(min)) return Number(min) === 0 ? 'A cada hora' : `A cada hora, no minuto ${min}`;
     return custom;
   }
   if (INT.test(min) && dom === '*' && dow === '*') {
@@ -85,7 +85,7 @@ export function nextRuns(expression: string, timezone: string, count: number): D
   try {
     return task.getNextRuns(count);
   } finally {
-    void task.destroy();
+    void Promise.resolve(task.destroy()).catch(() => undefined);
   }
 }
 

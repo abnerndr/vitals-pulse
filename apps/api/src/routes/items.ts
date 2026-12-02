@@ -18,7 +18,7 @@ import {
 } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import type { MonitoredItem, PagespeedRun } from '../generated/prisma/client.js';
+import { Prisma, type MonitoredItem, type PagespeedRun } from '../generated/prisma/client.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { assertPublicHttpUrl, type LookupFn } from '../lib/ssrf.js';
@@ -56,7 +56,14 @@ function toItem(i: MonitoredItem): ItemResponse {
   };
 }
 
-function toLatest(r: PagespeedRun): ItemLatestRun {
+type LatestRow = Omit<ItemLatestRun, 'executedAt' | 'status'> & {
+  itemId: string;
+  strategy: 'MOBILE' | 'DESKTOP';
+  status: 'SUCCESS' | 'ERROR';
+  executedAt: Date;
+};
+
+function toLatest(r: LatestRow): ItemLatestRun {
   return {
     status: r.status,
     performanceScore: r.performanceScore,
@@ -102,11 +109,15 @@ function toRun(r: PagespeedRun): RunResponse {
 /** Attaches the latest run per strategy (most recent, success or error) to each item. */
 async function withLatestRuns(items: MonitoredItem[]): Promise<ItemWithRuns[]> {
   if (items.length === 0) return [];
-  const runs = await prisma.pagespeedRun.findMany({
-    where: { itemId: { in: items.map((i) => i.id) } },
-    orderBy: { executedAt: 'desc' },
-    distinct: ['itemId', 'strategy'],
-  });
+  // Latest run per (item, strategy), only the columns the list needs (never opportunitiesJson).
+  const runs = await prisma.$queryRaw<LatestRow[]>(Prisma.sql`
+    SELECT DISTINCT ON ("itemId", strategy)
+           "itemId", strategy::text AS strategy, status::text AS status,
+           "performanceScore", "accessibilityScore", "bestPracticesScore", "seoScore",
+           "lcpMs", "inpMs", cls, "executedAt"
+    FROM pagespeed_runs
+    WHERE "itemId" IN (${Prisma.join(items.map((i) => i.id))})
+    ORDER BY "itemId", strategy, "executedAt" DESC`);
   return items.map((item) => {
     const mine = runs.filter((r) => r.itemId === item.id);
     const pick = (s: 'MOBILE' | 'DESKTOP') => {
@@ -117,7 +128,7 @@ async function withLatestRuns(items: MonitoredItem[]): Promise<ItemWithRuns[]> {
   });
 }
 
-/** Cron (shared syntax + node-cron) and timezone checks; returns upcoming runs. */
+/** Validates cron (shared syntax + node-cron) and timezone; throws HttpError 400 when invalid. */
 function checkSchedule(expression: string, timezone: string): void {
   if (!isValidCron(expression) || !isSchedulable(expression)) {
     throw new HttpError(400, 'Expressão cron inválida');
@@ -136,6 +147,15 @@ const runsQuerySchema = z
 
 export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opts) => {
   const { runner, scheduler, lookup } = opts;
+  // The DB write is already committed: a scheduler failure must not turn it into a 500.
+  const syncScheduler = (fn: (s: CronScheduler) => void) => {
+    if (!scheduler) return;
+    try {
+      fn(scheduler);
+    } catch (err) {
+      app.log.error({ err }, 'cron scheduler sync failed');
+    }
+  };
   // Any authenticated user (ADMIN and MEMBER) may manage items (spec §3.4).
   const auth = { preHandler: [app.requireAuth] };
 
@@ -180,7 +200,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
             : null,
         },
       });
-      scheduler?.upsert(item);
+      syncScheduler((sc) => sc.upsert(item));
       const [full] = await withLatestRuns([item]);
       return reply.code(201).send({ item: full });
     },
@@ -205,24 +225,25 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
         nextRunAt: isActive ? (nextRuns(cronExpression, timezone, 1)[0] ?? null) : null,
       },
     });
-    scheduler?.upsert(item);
+    syncScheduler((sc) => sc.upsert(item));
     const [full] = await withLatestRuns([item]);
     return { item: full };
   });
 
   app.delete<{ Params: { id: string } }>('/api/items/:id', auth, async (request, reply) => {
     const item = await loadItem(request.params.id);
-    scheduler?.remove(item.id);
     await prisma.monitoredItem.deleteMany({ where: { id: item.id } });
+    syncScheduler((sc) => sc.remove(item.id));
     return reply.code(204).send();
   });
 
   // Manual run: pre-checks (404/400/409) are synchronous; the 15-40s PSI work continues in the
   // background and the web polls the item (lastStatus RUNNING -> SUCCESS/ERROR).
   app.post<{ Params: { id: string } }>('/api/items/:id/run', auth, async (request, reply) => {
-    await runner.assertRunnable(request.params.id);
     const itemId = request.params.id;
-    runner.runItem(itemId, { trigger: 'MANUAL', userId: request.user.id }).catch((err: unknown) => {
+    // 404/400/409 surface here; once begin resolves the lock is held and lastStatus is RUNNING.
+    const { done } = await runner.begin(itemId, { trigger: 'MANUAL', userId: request.user.id });
+    done.catch((err: unknown) => {
       request.log.error({ err, itemId }, 'manual run failed in background');
     });
     return reply.code(202).send({ status: 'RUNNING' });
