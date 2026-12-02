@@ -1,5 +1,6 @@
 // Infrastructure for `pnpm e2e`: fresh database, PSI mock, API and web (production builds), teardown.
 import { spawn, spawnSync } from 'node:child_process';
+import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -23,11 +24,16 @@ export const cfg = {
 };
 cfg.apiUrl = `http://localhost:${cfg.apiPort}`;
 cfg.webUrl = `http://localhost:${cfg.webPort}`;
-cfg.dbUrl = cfg.pgAdminUrl.replace(/\/[^/]*$/, `/${cfg.dbName}`);
+{
+  const u = new URL(cfg.pgAdminUrl);
+  u.pathname = `/${cfg.dbName}`;
+  cfg.dbUrl = u.toString();
+}
 
 const children = [];
 let psiMock;
 export const apiLog = [];
+export const webLog = [];
 export const buildLog = { web: '' };
 
 function run(cmd, args, opts = {}) {
@@ -122,7 +128,28 @@ async function waitFor(url, label, timeoutMs = 60000) {
   );
 }
 
+const portInUse = (port) =>
+  new Promise((resolve) => {
+    const sock = net.connect({ port, host: '127.0.0.1' });
+    sock.once('connect', () => (sock.destroy(), resolve(true)));
+    sock.once('error', () => resolve(false));
+  });
+
+/** Fails fast when something already listens on a port the suite needs. */
+export async function preflightPorts() {
+  const busy = [];
+  for (const port of [cfg.webPort, cfg.apiPort, cfg.psiPort]) {
+    if (await portInUse(port)) busy.push(port);
+  }
+  if (busy.length) {
+    throw new Error(
+      `port(s) ${busy.join(', ')} already in use; stop the process or set E2E_WEB_PORT/E2E_API_PORT/E2E_PSI_PORT`,
+    );
+  }
+}
+
 export async function startStack() {
+  await preflightPorts();
   psiMock = await startPsiMock({ port: cfg.psiPort, delay: 1000, quiet: true });
   run('node', ['dist-seed/prisma/seed.js'], { cwd: join(ROOT, 'apps/api'), env: apiEnv() });
   spawnService('api', 'node', ['dist/server.js'], join(ROOT, 'apps/api'), apiEnv(), apiLog);
@@ -133,25 +160,46 @@ export async function startStack() {
     ['start', '-p', String(cfg.webPort)],
     join(ROOT, 'apps/web'),
     { ...process.env, NODE_ENV: 'production', NEXT_PUBLIC_API_URL: cfg.apiUrl },
-    [],
+    webLog,
   );
   await waitFor(`${cfg.webUrl}/login`, 'web');
   return { psiRequests: psiMock.requests };
 }
 
 /** Always safe to call (finally): kills process groups, closes the mock, optionally drops the DB. */
-export async function stopStack({ dropDb = false } = {}) {
-  for (const { child } of children.splice(0)) {
-    child.killedByUs = true;
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {
-      /* already gone */
-    }
-  }
+let stopping;
+/** Idempotent: concurrent callers (signal handler + the runner's finally) share one teardown. */
+export function stopStack(opts) {
+  return (stopping ??= doStop(opts));
+}
+
+async function doStop({ dropDb = false } = {}) {
+  const running = children.splice(0);
+  await Promise.all(
+    running.map(
+      ({ child }) =>
+        new Promise((resolve) => {
+          child.killedByUs = true;
+          const gone = () => child.exitCode !== null || child.signalCode !== null;
+          if (gone()) return resolve();
+          child.once('exit', resolve);
+          const signal = (sig) => {
+            try {
+              process.kill(-child.pid, sig); // whole process group (pnpm/next spawn children)
+            } catch {
+              /* already gone */
+            }
+          };
+          signal('SIGTERM');
+          setTimeout(() => {
+            if (!gone()) signal('SIGKILL');
+            setTimeout(resolve, 500); // do not hang if the exit event never arrives
+          }, 5000);
+        }),
+    ),
+  );
   await psiMock?.close().catch(() => {});
   psiMock = undefined;
-  await new Promise((r) => setTimeout(r, 500));
   if (dropDb) {
     const admin = new pg.Client({ connectionString: cfg.pgAdminUrl });
     await admin.connect().catch(() => {});

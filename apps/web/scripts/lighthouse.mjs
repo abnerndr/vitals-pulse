@@ -57,11 +57,16 @@ try {
     )
   ).json.item;
   await call('POST', `/api/items/${item.id}/run`, undefined, cookie);
-  for (let i = 0; i < 40; i++) {
+  let collected = false;
+  for (let i = 0; i < 60 && !collected; i++) {
     const { json } = await call('GET', `/api/projects/${project.slug}/items`, undefined, cookie);
-    if (json.items[0].lastStatus === 'SUCCESS' || json.items[0].status === 'SUCCESS') break;
-    await new Promise((r) => setTimeout(r, 500));
+    const status = json.items[0].lastStatus;
+    if (status === 'ERROR') throw new Error('PSI run finished with ERROR (is the mock reachable?)');
+    collected = status === 'SUCCESS';
+    if (!collected) await new Promise((r) => setTimeout(r, 500));
   }
+  if (!collected)
+    throw new Error('the PSI run never reached SUCCESS; refusing to audit empty pages');
 
   chrome = await chromeLauncher.launch({
     chromePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',

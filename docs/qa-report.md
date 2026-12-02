@@ -22,7 +22,7 @@ localmente. `E2E_SKIP_BUILD=1` reaproveita o build anterior; `E2E_KEEP=1` deixa 
 | :--- | :--- |
 | `pnpm lint` | ESLint + Prettier sem erros |
 | `pnpm typecheck` | OK (shared, api, web) |
-| `pnpm test` | shared 87, web 72, api 248 testes, todos passando |
+| `pnpm test` | todos passando (shared, web e api; 2026-12-02) |
 | `pnpm build` | OK (Turbopack) |
 | `pnpm e2e` | 29 verificações, 0 falhas |
 
@@ -64,7 +64,7 @@ localmente. `E2E_SKIP_BUILD=1` reaproveita o build anterior; `E2E_KEEP=1` deixa 
     ✓ login rate limit (R9): the 11th attempt within a minute answers 429
 ✓ Documentação & Docker
     ✓ docs exist and every relative link in README.md and docs/*.md resolves
-    ✓ docker compose files are valid (config only)
+    ✓ docker compose files are valid (config only; the real compose up was verified manually, see Limitações)
 ✓ Global
     ✓ no console errors / page errors in any browser session
     ✓ no HTTP 5xx responses (browser + API calls) and no error-level API log lines
@@ -76,11 +76,14 @@ Mobile 90d=3 e intervalo personalizado=1, iguais na UI, na URL e na API; `/usage
 
 ### Limitações
 
-- **Google PSI real não foi exercitado** (sem acesso à internet): a coleta usa o mock local
+- **Google PSI real não foi exercitado** (sem acesso à internet no ambiente de validação): a coleta usa o mock local
   (`PSI_API_BASE_URL`, só fora de produção) com a fixture `apps/api/test/fixtures/psi-mobile.json`.
-- **"Subida limpa via Docker Compose"**: o E2E valida apenas a sintaxe dos compose (`docker compose config`).
-  A subida dos containers (`docker compose --profile full up --build` e o deploy no Dokploy) não foi executada
-  nesta validação.
+- **Docker Compose**: dentro da suíte, o E2E valida apenas a configuração dos compose
+  (`docker compose config`). A subida real foi verificada manualmente em um host Docker (Docker 29.8.1, WSL) no
+  commit `7f13647`: as imagens da API e do web constroem; com um Postgres 16 novo, `prisma migrate deploy`
+  aplica as migrations; o seed cria o admin e, ao reiniciar, é ignorado; `/health` responde 200, o login (POST)
+  200, o web `/login` 200 e `/mcp` sem token 401; os dois containers ficam `healthy`. **Um deploy real no
+  Dokploy e a API real do Google PSI não foram exercitados.**
 - **Clientes de IA de terceiros** (Cursor, Claude Desktop etc.) não foram testados; o contrato foi validado com o
   cliente MCP oficial sobre Streamable HTTP.
 - Fontes: o `next/font/local` (Turbopack) renomeia as famílias para `fontSans`/`fontMono`; os arquivos são os

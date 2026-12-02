@@ -18,6 +18,7 @@ import {
   prepareDatabase,
   startStack,
   stopStack,
+  webLog,
   withDb,
 } from './stack.mjs';
 
@@ -87,11 +88,19 @@ async function api(method, path, { body, cookie, headers = {} } = {}) {
 }
 const cookieOf = async (ctx) => (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
 
+const EXPECTED_4XX = /\/api\/(auth\/(login|me)|users|usage|tokens)(\?|$|\/)/;
+
 function track(ctx, label) {
   ctx.on('page', (page) => {
     page.on('console', (msg) => {
-      // 4xx provoked on purpose surface as "Failed to load resource"; 5xx are caught via `response`.
-      if (/Failed to load resource/.test(msg.text())) return;
+      // Only the 4xx the suite provokes on purpose (bad login, MEMBER denied) surface as
+      // "Failed to load resource" and are ignored; any other resource failure is reported with its URL.
+      if (/Failed to load resource/.test(msg.text())) {
+        const url = msg.location().url ?? '';
+        if (EXPECTED_4XX.test(url)) return;
+        consoleProblems.push(`[${label}] unexpected resource failure: ${msg.text()} (${url})`);
+        return;
+      }
       if (msg.type() === 'error' || /hydrat/i.test(msg.text())) {
         consoleProblems.push(`[${label}] ${msg.type()}: ${msg.text()}`);
       }
@@ -120,6 +129,21 @@ const overflow = (page) =>
 console.log('VitalsPulse E2E');
 let browser;
 let exitCode = 0;
+// Ctrl+C / kill / crash: tear the stack down (and drop the e2e DB) before exiting.
+let shuttingDown = false;
+async function shutdown(reason, code) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.error(`\n${reason}: stopping the stack`);
+  await stopStack({ dropDb: true }); // the browser dies with this process
+  process.exit(code);
+}
+process.on('SIGINT', () => void shutdown('SIGINT', 130));
+process.on('SIGTERM', () => void shutdown('SIGTERM', 143));
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  void shutdown('uncaughtException', 1);
+});
 try {
   console.log('> preparing database, building, starting stack');
   await prepareDatabase();
@@ -318,6 +342,24 @@ try {
     assert.notEqual(await content.getAttribute('data-runs'), '0');
     assert.equal(await admin.getByTestId('score-gauge').count(), 4);
     assert.ok((await admin.getByTestId('cwv-card').count()) >= 5);
+    // the displayed Performance gauge must equal the API average for the page's default filters
+    const metrics = await api(
+      'GET',
+      `/api/projects/${state.slug}/metrics?period=30d&strategy=all`,
+      {
+        cookie: await cookieOf(adminCtx),
+      },
+    );
+    assert.equal(metrics.status, 200);
+    const expected = Math.round(metrics.json.current.performance);
+    assert.ok(Number.isFinite(expected), 'API has a performance average');
+    const gauge = admin
+      .getByTestId('score-gauge')
+      .filter({ hasText: 'Performance' })
+      .first()
+      .getByRole('img');
+    assert.equal(await gauge.getAttribute('aria-label'), `Performance ${expected} de 100`);
+    return `gauge Performance ${expected}`;
   });
 
   await check(
@@ -473,15 +515,35 @@ try {
           arguments: { projectName: PROJECT },
         });
         assert.ok(!ok.isError, JSON.stringify(ok.content));
-        const text = JSON.stringify(ok.structuredContent ?? ok.content);
-        assert.ok(text.includes(PROJECT), 'summary mentions the project');
-        assert.ok(/Performance|performance/.test(text), 'summary carries score data');
+        // real data: must match what the web API reports for the same project, period and strategy
+        const summary = ok.structuredContent;
+        assert.equal(summary.project.name, PROJECT);
+        assert.equal(summary.period, '30d');
+        assert.equal(summary.strategy, 'all');
+        const web = await api(
+          'GET',
+          `/api/projects/${state.slug}/metrics?period=30d&strategy=all`,
+          { cookie: await cookieOf(adminCtx) },
+        );
+        assert.equal(web.status, 200);
+        assert.equal(typeof summary.current.performance, 'number');
+        assert.ok(summary.runsCount >= 2, `runsCount ${summary.runsCount}`);
+        assert.equal(summary.runsCount, web.json.runsCount);
+        assert.equal(summary.current.performance, web.json.current.performance);
+        assert.deepEqual(summary.items, { total: 1, active: 1 });
         const denied = await client.callTool({
           name: 'get_project_summary',
           arguments: { projectName: OTHER_PROJECT },
         });
         assert.equal(denied.isError, true, 'another project name is refused');
-        await client.callTool({ name: 'list_project_items', arguments: {} });
+        const listed = await client.callTool({ name: 'list_project_items', arguments: {} });
+        assert.ok(!listed.isError, JSON.stringify(listed.content));
+        const [item] = listed.structuredContent.items;
+        assert.equal(listed.structuredContent.items.length, 1);
+        assert.equal(item.label, 'Home E2E');
+        assert.equal(item.url, ITEM_URL);
+        assert.equal(item.cronExpression, '30 8 * * 1,3,5');
+        assert.equal(item.lastStatus, 'SUCCESS');
       } finally {
         await client.close().catch(() => {});
       }
@@ -773,7 +835,7 @@ try {
     skip(
       S9,
       'clean start via Docker Compose',
-      'docker is not available in this environment; verified by review only (see qa-report)',
+      'docker is not available here; the real Docker build/run was verified manually (see docs/qa-report.md)',
     );
   }
 
@@ -865,5 +927,9 @@ const skipped = results.filter((r) => r.status === 'skip').length;
 console.log(
   `\n${results.length - failed - skipped} passed, ${failed} failed, ${skipped} not verifiable here`,
 );
-if (failed) exitCode = 1;
+if (failed) {
+  exitCode = 1;
+  console.log('\n--- last API log lines ---\n' + apiLog.slice(-25).join('\n'));
+  console.log('\n--- last web log lines ---\n' + webLog.slice(-25).join('\n'));
+}
 process.exit(exitCode);

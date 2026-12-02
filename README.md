@@ -95,6 +95,7 @@ Token e chamada real por um cliente MCP, revogação, uso/cotas, SSRF, Origin no
 (390px e 1280px, claro/escuro), console sem erros e nenhuma resposta 5xx. Imprime o checklist e sai com código
 diferente de zero em qualquer falha; os processos e o banco são sempre removidos. Requer Postgres em
 `localhost:5432` (`postgres`/`postgres`) e Chrome. Resultado e metodologia: [docs/qa-report.md](docs/qa-report.md).
+O web é compilado com `NEXT_PUBLIC_API_URL` apontando para a API do E2E (`:3433`): depois do E2E, refaça `pnpm build` antes de usar o build do web localmente. As portas 3400, 3433 e 4410 precisam estar livres (o E2E falha logo no início se não estiverem).
 Os scripts `apps/web/scripts/smoke*.mjs` são verificações visuais por tela, opcionais, contra uma stack já em execução.
 
 ## Estrutura de pastas
