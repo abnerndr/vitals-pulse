@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
@@ -16,7 +17,7 @@ import {
   type ProjectFilters,
   type ProjectTab,
 } from '@/lib/project-filters';
-import { useProject, useProjectItems } from '@/lib/queries/projects';
+import { projectKey, useProject, useProjectItems } from '@/lib/queries/projects';
 import { ItemsTab } from './items-tab';
 import { OverviewSkeleton, OverviewTab } from './overview-tab';
 import { ProjectHeader } from './project-header';
@@ -45,8 +46,18 @@ export function ProjectView({ slug }: { slug: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { filters, tab } = parseProjectParams((k) => searchParams.get(k));
-  const project = useProject(slug);
-  const items = useProjectItems(slug);
+  const queryClient = useQueryClient();
+  const [gone, setGone] = useState(false);
+  const project = useProject(slug, !gone);
+  const items = useProjectItems(slug, !gone);
+
+  // After a delete: stop observing, forget the cached detail/items/metrics (the slug can be
+  // reused by a new project) and leave. No refetch can fire because the observers are disabled.
+  function handleDeleted() {
+    setGone(true);
+    queryClient.removeQueries({ queryKey: projectKey(slug) });
+    router.replace('/');
+  }
 
   const dirty = needsNormalization(searchParams);
   // An ?item= that is not (or no longer) in the project would make the API answer 400: drop it.
@@ -61,16 +72,16 @@ export function ProjectView({ slug }: { slug: string }) {
   }
 
   useEffect(() => {
-    if (dirty || staleItem) {
+    if (!gone && (dirty || staleItem)) {
       const { itemId: _drop, ...rest } = filters;
       void _drop;
       const qs = toSearchParams({ filters: staleItem ? rest : filters, tab }).toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     }
     // filters/tab derive from searchParams
-  }, [dirty, staleItem, searchParams, pathname, router]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gone, dirty, staleItem, searchParams, pathname, router]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (project.isPending) return <ProjectSkeleton />;
+  if (gone || project.isPending) return <ProjectSkeleton />;
 
   if (project.isError) {
     const notFound = isApiError(project.error) && project.error.status === 404;
@@ -118,7 +129,7 @@ export function ProjectView({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-6">
-      <ProjectHeader project={project.data} lastRunAt={lastRunAt} />
+      <ProjectHeader project={project.data} lastRunAt={lastRunAt} onDeleted={handleDeleted} />
       <Tabs
         value={tab}
         onValueChange={(v) => navigate({ filters, tab: v as ProjectTab }, 'push')}
@@ -132,7 +143,6 @@ export function ProjectView({ slug }: { slug: string }) {
           <OverviewTab
             project={project.data}
             items={items.data ?? []}
-            itemsLoaded={!items.isPending}
             filters={filters}
             onFiltersChange={(next) => navigate({ filters: next, tab }, 'replace')}
             onGoToItems={() => navigate({ filters, tab: 'items' }, 'push')}

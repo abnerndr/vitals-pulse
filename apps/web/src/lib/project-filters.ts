@@ -1,6 +1,7 @@
 import {
-  isoDateSchema,
+  isoDateOnlySchema,
   metricsStrategySchema,
+  periodFilterSchema,
   periodSchema,
   type MetricsStrategy,
   type Period,
@@ -28,11 +29,11 @@ export interface ProjectParams {
   tab: ProjectTab;
 }
 
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const FILTER_KEYS = ['period', 'start', 'end', 'strategy', 'item', 'tab'] as const;
 
 function validDate(raw: string | null): string | undefined {
-  return raw && DATE_ONLY.test(raw) && isoDateSchema.safeParse(raw).success ? raw : undefined;
+  const r = isoDateOnlySchema.safeParse(raw);
+  return r.success ? r.data : undefined;
 }
 
 /** Parses the URL search params; anything invalid falls back to its default. */
@@ -42,12 +43,16 @@ export function parseProjectParams(get: (key: string) => string | null): Project
   let startDate: string | undefined;
   let endDate: string | undefined;
   if (period === 'custom') {
-    startDate = validDate(get('start'));
-    endDate = validDate(get('end'));
-    if (!startDate || !endDate || startDate > endDate) {
+    const range = periodFilterSchema.safeParse({
+      period,
+      startDate: validDate(get('start')),
+      endDate: validDate(get('end')),
+    });
+    if (range.success && range.data.startDate && range.data.endDate) {
+      startDate = range.data.startDate;
+      endDate = range.data.endDate;
+    } else {
       period = DEFAULT_PERIOD;
-      startDate = undefined;
-      endDate = undefined;
     }
   }
   const strategy = metricsStrategySchema.safeParse(get('strategy'));

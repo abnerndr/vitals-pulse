@@ -23,8 +23,9 @@ export function useProjects() {
   });
 }
 
-export function useProject(slug: string) {
+export function useProject(slug: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['project', slug],
     queryFn: async () =>
       (await api.get<{ project: ProjectDetail }>(`/api/projects/${encodeURIComponent(slug)}`)).data
@@ -37,11 +38,14 @@ export function useCreateProject() {
   return useMutation({
     mutationFn: async (input: CreateProjectInput) =>
       (await api.post<{ project: ProjectDetail }>('/api/projects', input)).data.project,
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (project) => {
+      // A slug may be reused after a delete: never show another project's cached data.
+      queryClient.removeQueries({ queryKey: projectKey(project.slug) });
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
         invalidateDashboard(queryClient),
-      ]),
+      ]);
+    },
   });
 }
 
@@ -51,8 +55,9 @@ export const projectMetricsKey = (slug: string, filters: ProjectFilters) =>
   [...projectKey(slug), 'metrics', filters] as const;
 
 /** GET /api/projects/:slug/items (items + latest run per strategy). */
-export function useProjectItems(slug: string) {
+export function useProjectItems(slug: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: projectItemsKey(slug),
     queryFn: async () =>
       (await api.get<{ items: ItemWithRuns[] }>(`/api/projects/${encodeURIComponent(slug)}/items`))
@@ -90,7 +95,7 @@ export function useUpdateProject(slug: string) {
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
-        queryClient.invalidateQueries({ queryKey: projectKey(slug) }),
+        queryClient.invalidateQueries({ queryKey: projectKey(slug), exact: true }),
         invalidateDashboard(queryClient),
       ]),
   });
@@ -102,7 +107,8 @@ export function useDeleteProject(slug: string) {
     mutationFn: async () => {
       await api.delete(`/api/projects/${encodeURIComponent(slug)}`);
     },
-    // The project's own queries are left alone: the page navigates away right after.
+    // The caller drops the cached detail/items/metrics once its observers are disabled
+    // (ProjectView), so the page never refetches a 404 or shows stale data for a reused slug.
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),

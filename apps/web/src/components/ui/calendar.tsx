@@ -2,11 +2,11 @@
 
 import * as React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { DayPicker } from 'react-day-picker';
+import { DayPicker, type DayButtonProps } from 'react-day-picker';
 import { ptBR } from 'react-day-picker/locale';
 
 import { cn } from '@/lib/utils';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 function Calendar({
   className,
@@ -38,19 +38,12 @@ function Calendar({
         weekdays: 'flex',
         weekday: 'w-8 flex-1 text-[0.8rem] font-normal text-muted-foreground',
         week: 'mt-2 flex w-full',
-        day: 'relative size-8 flex-1 p-0 text-center text-sm focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-accent [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-range-start)]:rounded-l-md first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md',
-        day_button: cn(
-          buttonVariants({ variant: 'ghost' }),
-          'size-8 p-0 font-normal aria-selected:opacity-100',
-        ),
-        range_start: 'day-range-start rounded-l-md bg-accent',
-        range_end: 'day-range-end rounded-r-md bg-accent',
-        range_middle:
-          'rounded-none bg-accent text-accent-foreground [&>button]:bg-transparent [&>button]:text-accent-foreground',
-        selected:
-          'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground [&>button]:bg-primary [&>button]:text-primary-foreground',
-        today: 'bg-accent text-accent-foreground rounded-md',
-        outside: 'text-muted-foreground opacity-50 aria-selected:opacity-40',
+        day: 'group/day relative aspect-square size-8 flex-1 p-0 text-center text-sm select-none',
+        range_start: 'rounded-l-md bg-accent',
+        range_middle: 'rounded-none',
+        range_end: 'rounded-r-md bg-accent',
+        today: 'rounded-md bg-accent text-accent-foreground data-[selected=true]:rounded-none',
+        outside: 'text-muted-foreground aria-selected:text-muted-foreground',
         disabled: 'text-muted-foreground opacity-50',
         hidden: 'invisible',
         ...classNames,
@@ -62,10 +55,47 @@ function Calendar({
           ) : (
             <ChevronRight className={cn('size-4', c)} {...rest} />
           ),
+        DayButton: CalendarDayButton,
       }}
       {...props}
     />
   );
 }
 
-export { Calendar };
+/** Day cell button: the data-[range-*] / data-[selected-single] attributes drive the colors. */
+function CalendarDayButton({ className, day: _day, modifiers, ...props }: DayButtonProps) {
+  void _day;
+  const ref = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (modifiers.focused) ref.current?.focus();
+  }, [modifiers.focused]);
+
+  return (
+    <Button
+      ref={ref}
+      variant="ghost"
+      size="icon"
+      data-selected-single={
+        modifiers.selected &&
+        !modifiers.range_start &&
+        !modifiers.range_end &&
+        !modifiers.range_middle
+      }
+      data-range-start={modifiers.range_start}
+      data-range-end={modifiers.range_end}
+      data-range-middle={modifiers.range_middle}
+      className={cn(
+        'size-8 w-full min-w-0 flex-col gap-1 p-0 leading-none font-normal',
+        'data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground',
+        'data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground',
+        'data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground',
+        'data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground',
+        'group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-ring/50',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export { Calendar, CalendarDayButton };

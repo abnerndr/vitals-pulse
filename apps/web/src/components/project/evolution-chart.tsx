@@ -19,8 +19,8 @@ type ScoreKey = 'performance' | 'accessibility' | 'bestPractices' | 'seo';
 const CONFIG = {
   performance: { label: 'Performance', color: 'var(--chart-1)' },
   accessibility: { label: 'Accessibility', color: 'var(--chart-2)' },
-  bestPractices: { label: 'Best Practices', color: 'var(--chart-4)' },
-  seo: { label: 'SEO', color: 'var(--chart-5)' },
+  bestPractices: { label: 'Best Practices', color: 'var(--series-best-practices)' },
+  seo: { label: 'SEO', color: 'var(--series-seo)' },
 } satisfies ChartConfig;
 const KEYS = Object.keys(CONFIG) as ScoreKey[];
 
@@ -96,7 +96,13 @@ export function EvolutionChart({
             <LineChart accessibilityLayer data={series} margin={{ left: 0, right: 12, top: 8 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="bucket" {...axisProps} minTickGap={28} tickFormatter={tick} />
-              <YAxis {...axisProps} width={40} domain={[0, 100]} ticks={[0, 50, 90, 100]} />
+              <YAxis
+                {...axisProps}
+                width={40}
+                domain={[0, 100]}
+                ticks={[0, 50, 90, 100]}
+                interval={0}
+              />
               <ChartTooltip
                 cursor={false}
                 content={<ChartTooltipContent indicator="dot" labelFormatter={label} />}

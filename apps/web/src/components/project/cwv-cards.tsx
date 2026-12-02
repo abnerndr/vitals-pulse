@@ -11,7 +11,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { formatCls, formatMs } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { Delta } from './delta';
+import { Delta, roundCls, roundMs } from './delta';
 
 const STATUS_LABEL: Record<CwvStatus, string> = {
   good: 'Bom',
@@ -32,17 +32,10 @@ interface CardSpec {
   delta: number | null;
   status: CwvStatus | null;
   format: (v: number | null) => string;
-  formatDelta: (v: number) => string;
+  round: (v: number) => number;
   good: number;
   poor: number;
 }
-
-const fmtMsDelta = (v: number) =>
-  Math.round(Math.abs(v)) === 0 ? '0' : `${v > 0 ? '+' : '-'}${formatMs(Math.abs(v))}`;
-const fmtClsDelta = (v: number) => {
-  const s = formatCls(Math.abs(v));
-  return Number(s.replace(',', '.')) === 0 ? '0' : `${v > 0 ? '+' : '-'}${s}`;
-};
 
 function spec(
   metric: WebVital,
@@ -62,7 +55,7 @@ function spec(
     delta: delta[t.key],
     status: cwvStatus(metric, value),
     format: isCls ? formatCls : formatMs,
-    formatDelta: isCls ? fmtClsDelta : fmtMsDelta,
+    round: isCls ? roundCls : roundMs,
     good: t.good,
     poor: t.poor,
   };
@@ -80,7 +73,7 @@ export function buildCwvCards(avg: MetricsAverages, delta: MetricsAverages): Car
           delta: delta.tbtMs,
           status: tbtStatus(avg.tbtMs),
           format: formatMs,
-          formatDelta: fmtMsDelta,
+          round: roundMs,
           ...TBT_LAB_THRESHOLD,
         }
       : spec('INP', avg, delta);
@@ -114,11 +107,16 @@ function CwvCard({ card }: { card: CardSpec }) {
         )}
       </div>
       <p className="font-mono text-2xl font-semibold tabular-nums">{card.format(card.value)}</p>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
         <span className="text-muted-foreground text-xs">
           Bom ≤ <span className="font-mono">{card.format(card.good)}</span>
         </span>
-        <Delta value={card.delta} higherIsBetter={false} formatter={card.formatDelta} />
+        <Delta
+          value={card.delta}
+          higherIsBetter={false}
+          round={card.round}
+          formatAbs={card.format}
+        />
       </div>
       {card.hint ? <p className="text-muted-foreground text-xs">{card.hint}</p> : null}
     </div>

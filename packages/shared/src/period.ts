@@ -7,17 +7,26 @@ export type Period = z.infer<typeof periodSchema>;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** ISO date (YYYY-MM-DD, must be a real calendar date) or full ISO datetime. */
-export const isoDateSchema = z.string().refine(
+/** Real calendar date, YYYY-MM-DD only. */
+export const isoDateOnlySchema = z.string().refine(
   (value) => {
-    if (ISO_DATE.test(value)) {
-      const d = new Date(`${value}T00:00:00Z`);
-      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-    }
-    return z.iso.datetime({ offset: true }).safeParse(value).success;
+    if (!ISO_DATE.test(value)) return false;
+    const d = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
   },
-  { message: 'Use uma data ISO (YYYY-MM-DD) ou data/hora ISO' },
+  { message: 'Use uma data ISO (YYYY-MM-DD)' },
 );
+
+/** ISO date (YYYY-MM-DD, must be a real calendar date) or full ISO datetime. */
+export const isoDateSchema = z
+  .string()
+  .refine(
+    (value) =>
+      ISO_DATE.test(value)
+        ? isoDateOnlySchema.safeParse(value).success
+        : z.iso.datetime({ offset: true }).safeParse(value).success,
+    { message: 'Use uma data ISO (YYYY-MM-DD) ou data/hora ISO' },
+  );
 
 export const periodFields = {
   period: periodSchema,

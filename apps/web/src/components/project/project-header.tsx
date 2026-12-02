@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
@@ -36,9 +35,11 @@ import { useDeleteProject, useUpdateProject } from '@/lib/queries/projects';
 export function ProjectHeader({
   project,
   lastRunAt,
+  onDeleted,
 }: {
   project: ProjectDetail;
   lastRunAt: string | null | undefined;
+  onDeleted: () => void;
 }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -88,7 +89,12 @@ export function ProjectHeader({
         </DropdownMenuContent>
       </DropdownMenu>
       <RenameDialog project={project} open={renameOpen} onOpenChange={setRenameOpen} />
-      <DeleteDialog project={project} open={deleteOpen} onOpenChange={setDeleteOpen} />
+      <DeleteDialog
+        project={project}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onDeleted={onDeleted}
+      />
     </header>
   );
 }
@@ -197,12 +203,13 @@ function DeleteDialog({
   project,
   open,
   onOpenChange,
+  onDeleted,
 }: {
   project: ProjectDetail;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onDeleted: () => void;
 }) {
-  const router = useRouter();
   const del = useDeleteProject(project.slug);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -242,7 +249,7 @@ function DeleteDialog({
               del.mutate(undefined, {
                 onSuccess: () => {
                   toast.success(`Projeto "${project.name}" excluído`);
-                  router.replace('/');
+                  onDeleted();
                 },
                 onError: (error) => setFormError(normalizeError(error).message),
               });

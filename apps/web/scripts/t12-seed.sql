@@ -29,3 +29,5 @@ SELECT 't12-r-' || i || '-' || s || '-' || d, 't12-i' || i, CASE WHEN i = 4 THEN
   (ARRAY[120, 350, 900, 450])[i], (ARRAY[2000, 3500, 5000, 3000])[i],
   now() - (d || ' days')::interval - interval '2 hours'
 FROM generate_series(1,4) i, unnest(ARRAY['MOBILE','DESKTOP']) s, generate_series(0,44) d;
+UPDATE monitored_items i SET "lastRunAt" = (SELECT max("executedAt") FROM pagespeed_runs r WHERE r."itemId" = i.id)
+WHERE i.id LIKE 't12-%';

@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, window, getComputedStyle */
 // Browser smoke for T12 (Dashboard do Projeto). Requires the running stack (web + API + Postgres):
 //   WEB_URL (default http://localhost:3000), API_URL (default http://localhost:3333),
 //   SMOKE_ADMIN_EMAIL / SMOKE_ADMIN_PASSWORD, psql access to db `vitalspulse`, CHROME_PATH.
@@ -61,6 +61,30 @@ async function waitRuns(page, n) {
   );
 }
 
+/** Range start/end/middle cells must have a visible background different from their text color. */
+async function assertRangeReadable(page) {
+  const info = await page.evaluate(() => {
+    const pick = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, color: cs.color };
+    };
+    return {
+      start: pick('button[data-range-start=true]'),
+      middle: pick('button[data-range-middle=true]'),
+      end: pick('button[data-range-end=true]'),
+    };
+  });
+  for (const [k, v] of Object.entries(info)) {
+    assert.ok(v, `range ${k} cell rendered`);
+    assert.notEqual(v.bg, 'rgba(0, 0, 0, 0)', `range ${k} has a background`);
+    assert.notEqual(v.bg, v.color, `range ${k} text differs from its background`);
+  }
+  // middle must be lighter than start/end (accent vs primary)
+  assert.notEqual(info.middle.bg, info.start.bg);
+}
+
 async function settle(page) {
   await page.waitForTimeout(400);
   await page.mouse.move(2, 2);
@@ -94,6 +118,7 @@ try {
   await page.getByRole('heading', { name: 'Loja Dashboard T12', level: 1 }).waitFor();
   await page.getByText('Loja virtual: home, produto e checkout').waitFor();
   assert.equal((await page.getByTestId('items-count').textContent())?.trim(), '3');
+  await page.getByText(/Última coleta: \d\d\/\d\d\/\d{4} \d\d:\d\d/).waitFor();
   await page.getByTestId('overview-content').waitFor();
   assert.equal(await page.getByTestId('score-gauge').count(), 4);
   assert.equal(await page.getByTestId('cwv-card').count(), 5);
@@ -168,6 +193,7 @@ try {
   await dayBtn('2026-11-10').click();
   await dayBtn('2026-11-20').click();
   await page.getByRole('button', { name: 'Aplicar' }).waitFor();
+  await assertRangeReadable(page);
   await shot(page, 'custom-range-popover');
   await page.getByRole('button', { name: 'Aplicar' }).click();
   await page.waitForURL(/period=custom/);
@@ -236,7 +262,7 @@ try {
     await route.continue().catch(() => {});
   });
   await page.goto(`${P1}?period=7d`);
-  await page.getByLabel('Carregando métricas').waitFor();
+  await page.getByLabel('Carregando métricas').first().waitFor();
   await shot(page, 'loading');
   await page.getByTestId('overview-content').waitFor();
   await page.unroute(metricsGlob);
@@ -318,6 +344,17 @@ try {
   assert.equal(await page.getByRole('link', { name: /Renomeado T12 tmp/ }).count(), 0);
   step('delete: confirm dialog, redirect to /, project gone (API 404, sidebar updated)');
 
+  // recreating a project with the same name (same slug) must not show the deleted one's cache
+  const again = await ctx.request.post(`${API}/api/projects`, {
+    data: { name: 'Descartavel T12 tmp' },
+  });
+  assert.equal(again.status(), 201);
+  assert.equal((await again.json()).project.slug, tmp.slug, 'slug reused');
+  await page.goto(`${WEB}/projects/${tmp.slug}`);
+  await page.getByTestId('project-empty').waitFor();
+  await ctx.request.delete(`${API}/api/projects/${tmp.slug}`);
+  step('slug reuse after delete shows the fresh (empty) project');
+
   // --- mobile
   const mctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -360,6 +397,16 @@ try {
   await settle(dpage);
   await shot(dpage, 'desktop-dark', { fullPage: true });
   step('dark theme screenshot');
+  await dpage.getByTestId('custom-range-trigger').click();
+  await dpage
+    .getByRole('button', { name: /anterior|previous|Go to the Previous/i })
+    .first()
+    .click();
+  await dpage.locator('[data-day="2026-11-10"] button').click();
+  await dpage.locator('[data-day="2026-11-20"] button').click();
+  await assertRangeReadable(dpage);
+  await shot(dpage, 'custom-range-popover-dark');
+  step('dark custom range popover readable');
   await dctx.close();
 
   assert.deepEqual(consoleProblems, [], `console problems:\n${consoleProblems.join('\n')}`);

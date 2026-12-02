@@ -5,6 +5,7 @@ import type { MetricsAverages } from '@vitalspulse/shared';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { scoreBand, type ScoreBand } from '@/lib/score';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
 import { Delta } from './delta';
 
 const RADIUS = 44;
@@ -92,7 +93,7 @@ export function ScoreGauge({
       </div>
       <div className="text-center">
         <p className="text-sm font-medium">{label}</p>
-        <Delta value={delta} higherIsBetter />
+        <Delta value={delta} higherIsBetter formatAbs={(v) => formatNumber(v)} />
       </div>
     </div>
   );

@@ -49,15 +49,12 @@ export function OverviewSkeleton() {
 export function OverviewTab({
   project,
   items,
-  itemsLoaded,
   filters,
   onFiltersChange,
   onGoToItems,
 }: {
   project: ProjectDetail;
   items: ItemWithRuns[];
-  /** Items query settled: an ?item= filter is only sent once it is known to belong to the project. */
-  itemsLoaded: boolean;
   filters: ProjectFilters;
   onFiltersChange: (next: ProjectFilters) => void;
   onGoToItems: () => void;
@@ -66,7 +63,8 @@ export function OverviewTab({
   const { data, error, refetch, isFetching, isPlaceholderData } = useProjectMetrics(
     project.slug,
     filters,
-    !empty && (!filters.itemId || itemsLoaded),
+    // An ?item= is only sent once it is known to belong to the project (else the API says 400).
+    !empty && (!filters.itemId || items.some((i) => i.id === filters.itemId)),
   );
 
   if (empty) return <EmptyProject onGoToItems={onGoToItems} />;

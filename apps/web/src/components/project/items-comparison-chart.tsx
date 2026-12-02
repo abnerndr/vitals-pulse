@@ -92,7 +92,7 @@ export function ItemsComparisonChart({ byItem }: { byItem: MetricsByItem[] }) {
               <ChartTooltip cursor={false} content={<ItemTooltip />} />
               <Bar dataKey="performance" radius={4} barSize={22} isAnimationActive={!reducedMotion}>
                 {rows.map((r) => {
-                  const band = scoreBand(r.performance);
+                  const band = scoreBand(r.performance == null ? null : Math.round(r.performance));
                   return <Cell key={r.itemId} fill={band ? BAND_FILL[band] : 'var(--muted)'} />;
                 })}
                 <LabelList
