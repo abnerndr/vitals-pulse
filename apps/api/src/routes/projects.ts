@@ -1,0 +1,147 @@
+import { createProjectSchema, slugSchema, updateProjectSchema } from '@vitalspulse/shared';
+import type { FastifyPluginAsync } from 'fastify';
+import { HttpError } from '../lib/http-error.js';
+import { prisma } from '../lib/prisma.js';
+import { lastPerformanceByProject } from '../lib/stats.js';
+import { parseWith } from '../lib/validate.js';
+
+const NOT_FOUND = 'Projeto não encontrado';
+const MAX_SLUG = 60;
+
+export function slugify(name: string): string {
+  const base = name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, MAX_SLUG)
+    .replace(/-+$/g, '');
+  return base || 'projeto';
+}
+
+async function uniqueSlug(name: string): Promise<string> {
+  const base = slugify(name);
+  const taken = new Set(
+    (
+      await prisma.project.findMany({
+        where: { slug: { startsWith: base } },
+        select: { slug: true },
+      })
+    ).map((p) => p.slug),
+  );
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+  return parseWith(slugSchema, slug);
+}
+
+const isCode = (err: unknown, code: string) =>
+  typeof err === 'object' && err !== null && (err as { code?: unknown }).code === code;
+
+type ProjectRow = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  createdById: string;
+  createdAt: Date;
+  updatedAt: Date;
+  _count: { items: number };
+};
+
+function toDetail(p: ProjectRow, avg: Map<string, number>) {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    description: p.description,
+    createdById: p.createdById,
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+    itemsCount: p._count.items,
+    lastPerformanceAvg: avg.get(p.id) ?? null,
+  };
+}
+
+const include = { _count: { select: { items: true } } } as const;
+
+export const projectRoutes: FastifyPluginAsync = async (app) => {
+  // Any authenticated user (ADMIN and MEMBER) may manage projects (spec §3.4).
+  const auth = { preHandler: [app.requireAuth] };
+
+  app.get('/api/projects', auth, async () => {
+    const [projects, avg] = await Promise.all([
+      prisma.project.findMany({ orderBy: { name: 'asc' }, include }),
+      lastPerformanceByProject(),
+    ]);
+    return {
+      projects: projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        description: p.description,
+        itemsCount: p._count.items,
+        lastPerformanceAvg: avg.get(p.id) ?? null,
+        createdAt: p.createdAt.toISOString(),
+      })),
+    };
+  });
+
+  app.post('/api/projects', auth, async (request, reply) => {
+    const { name, description } = parseWith(createProjectSchema, request.body);
+    // Retry on a unique-slug race between two concurrent creates with the same name.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const project = await prisma.project.create({
+          data: {
+            name,
+            slug: await uniqueSlug(name),
+            description: description || null,
+            createdById: request.user.id,
+          },
+          include,
+        });
+        return reply.code(201).send({ project: toDetail(project, new Map()) });
+      } catch (err) {
+        if (!isCode(err, 'P2002')) throw err;
+      }
+    }
+    throw new HttpError(409, 'Não foi possível gerar um slug único');
+  });
+
+  app.get<{ Params: { slug: string } }>('/api/projects/:slug', auth, async (request) => {
+    const project = await prisma.project.findUnique({
+      where: { slug: request.params.slug },
+      include,
+    });
+    if (!project) throw new HttpError(404, NOT_FOUND);
+    return { project: toDetail(project, await lastPerformanceByProject()) };
+  });
+
+  // Renaming keeps the slug on purpose: URLs (/projects/[slug]) and MCP configs stay stable.
+  app.patch<{ Params: { slug: string } }>('/api/projects/:slug', auth, async (request) => {
+    const data = parseWith(updateProjectSchema, request.body);
+    try {
+      const project = await prisma.project.update({
+        where: { slug: request.params.slug },
+        data,
+        include,
+      });
+      return { project: toDetail(project, await lastPerformanceByProject()) };
+    } catch (err) {
+      if (isCode(err, 'P2025')) throw new HttpError(404, NOT_FOUND);
+      throw err;
+    }
+  });
+
+  // Items, runs and tokens go away via ON DELETE CASCADE; usage_logs keep rows (SET NULL).
+  app.delete<{ Params: { slug: string } }>('/api/projects/:slug', auth, async (request, reply) => {
+    try {
+      await prisma.project.delete({ where: { slug: request.params.slug } });
+    } catch (err) {
+      if (isCode(err, 'P2025')) throw new HttpError(404, NOT_FOUND);
+      throw err;
+    }
+    return reply.code(204).send();
+  });
+};

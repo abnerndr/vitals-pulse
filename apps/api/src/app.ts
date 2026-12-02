@@ -9,7 +9,10 @@ import { loadEnv, type Env } from './config/env.js';
 import { HttpError } from './lib/http-error.js';
 import { authPlugin } from './plugins/auth.js';
 import { authRoutes } from './routes/auth.js';
+import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
+import { projectRoutes } from './routes/projects.js';
+import { usageRoutes } from './routes/usage.js';
 import { userRoutes } from './routes/users.js';
 
 export interface BuildAppOptions {
@@ -59,6 +62,9 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(healthRoutes);
   await app.register(authRoutes, { loginRateLimitMax: opts.loginRateLimitMax ?? 10 });
   await app.register(userRoutes);
+  await app.register(projectRoutes);
+  await app.register(dashboardRoutes);
+  await app.register(usageRoutes);
 
   return app;
 }

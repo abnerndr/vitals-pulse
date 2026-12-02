@@ -15,6 +15,13 @@ export async function resetUsers(): Promise<void> {
   await prisma.user.deleteMany();
 }
 
+/** Clears everything user-linked (projects restrict user deletion; items/runs/tokens cascade). */
+export async function resetAll(): Promise<void> {
+  await prisma.usageLog.deleteMany();
+  await prisma.project.deleteMany();
+  await prisma.user.deleteMany();
+}
+
 export async function createUser(
   overrides: Partial<{
     name: string;
