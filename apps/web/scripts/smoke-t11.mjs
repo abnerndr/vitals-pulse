@@ -1,4 +1,4 @@
-/* global document */
+/* global document, window */
 // Browser smoke for T11 (Dashboard Global). Requires the running stack (web + API + local Postgres):
 //   WEB_URL (default http://localhost:3000), API_URL (default http://localhost:3333),
 //   SMOKE_ADMIN_EMAIL / SMOKE_ADMIN_PASSWORD, PGPASSWORD/psql access to db `vitalspulse`.
@@ -112,6 +112,8 @@ try {
   await page.waitForTimeout(1800);
   await page.mouse.move(520, 450);
   await page.waitForTimeout(300);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
   await shot(page, 'desktop-light', { fullPage: true });
   step('charts rendered; screenshot desktop light');
 
@@ -140,6 +142,9 @@ try {
   await page.getByRole('button', { name: '30 dias' }).click();
   await page.waitForURL('**/?days=30');
 
+  await page.goto(`${WEB}/?days=abc`);
+  await page.waitForURL('**/?days=30');
+  step('garbage ?days= is normalized in the URL');
   await page.getByRole('button', { name: 'Criar Projeto' }).first().click();
   await page.getByLabel('Nome do projeto').waitFor();
   await page.keyboard.press('Escape');
@@ -156,6 +161,8 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.classList.contains('dark')));
   await page.waitForTimeout(1800);
   await page.mouse.move(520, 450);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
   await shot(page, 'desktop-dark', { fullPage: true });
   step('screenshot desktop dark');
 

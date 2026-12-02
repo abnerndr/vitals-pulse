@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateProjectInput, ProjectDetail, ProjectSummary } from '@vitalspulse/shared';
 import { api } from '@/lib/api';
+import { invalidateDashboard } from '@/lib/queries/dashboard';
 
 export const PROJECTS_KEY = ['projects'] as const;
 
@@ -28,6 +29,10 @@ export function useCreateProject() {
   return useMutation({
     mutationFn: async (input: CreateProjectInput) =>
       (await api.post<{ project: ProjectDetail }>('/api/projects', input)).data.project,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+        invalidateDashboard(queryClient),
+      ]),
   });
 }

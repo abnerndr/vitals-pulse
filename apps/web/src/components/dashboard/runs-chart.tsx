@@ -37,8 +37,13 @@ export function RunsChart({ series, days }: { series: Series; days: number }) {
         <CardDescription>Coletas e erros por dia nos últimos {days} dias</CardDescription>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={RUNS_CONFIG} className="aspect-auto h-64 w-full">
-          <AreaChart data={series} margin={{ left: 0, right: 8, top: 4 }}>
+        <ChartContainer
+          config={RUNS_CONFIG}
+          role="img"
+          aria-label={`Gráfico de área: execuções e erros por dia nos últimos ${days} dias`}
+          className="aspect-auto h-64 w-full"
+        >
+          <AreaChart accessibilityLayer data={series} margin={{ left: 0, right: 8, top: 4 }}>
             <defs>
               <linearGradient id="fill-runs" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="var(--color-runs)" stopOpacity={0.5} />
@@ -57,6 +62,7 @@ export function RunsChart({ series, days }: { series: Series; days: number }) {
               content={<ChartTooltipContent indicator="dot" labelFormatter={dateLabel} />}
             />
             <Area
+              isAnimationActive={false}
               dataKey="runs"
               type="monotone"
               stroke="var(--color-runs)"
@@ -64,6 +70,7 @@ export function RunsChart({ series, days }: { series: Series; days: number }) {
               fill="url(#fill-runs)"
             />
             <Area
+              isAnimationActive={false}
               dataKey="errors"
               type="monotone"
               stroke="var(--color-errors)"
@@ -86,8 +93,13 @@ export function McpChart({ series, days }: { series: Series; days: number }) {
         <CardDescription>Por dia nos últimos {days} dias</CardDescription>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={MCP_CONFIG} className="aspect-auto h-64 w-full">
-          <BarChart data={series} margin={{ left: 0, right: 8, top: 4 }}>
+        <ChartContainer
+          config={MCP_CONFIG}
+          role="img"
+          aria-label={`Gráfico de barras: chamadas MCP por dia nos últimos ${days} dias`}
+          className="aspect-auto h-64 w-full"
+        >
+          <BarChart accessibilityLayer data={series} margin={{ left: 0, right: 8, top: 4 }}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="date" {...axisProps} minTickGap={28} tickFormatter={dateLabel} />
             <YAxis {...axisProps} width={32} allowDecimals={false} tickFormatter={formatNumber} />
@@ -95,7 +107,12 @@ export function McpChart({ series, days }: { series: Series; days: number }) {
               cursor={false}
               content={<ChartTooltipContent labelFormatter={dateLabel} />}
             />
-            <Bar dataKey="mcpCalls" fill="var(--color-mcpCalls)" radius={[3, 3, 0, 0]} />
+            <Bar
+              isAnimationActive={false}
+              dataKey="mcpCalls"
+              fill="var(--color-mcpCalls)"
+              radius={[3, 3, 0, 0]}
+            />
           </BarChart>
         </ChartContainer>
       </CardContent>

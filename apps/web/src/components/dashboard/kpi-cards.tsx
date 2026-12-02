@@ -32,6 +32,14 @@ function Kpi({
   );
 }
 
+/** Same breakpoints for cards and skeleton; 5 cards only get 5 columns when there is room. */
+function kpiGridClass(count: number) {
+  return cn(
+    'grid gap-4 sm:grid-cols-2',
+    count === 5 ? 'lg:grid-cols-3 2xl:grid-cols-5' : 'xl:grid-cols-4',
+  );
+}
+
 function usageTone(ratio: number) {
   if (ratio >= 0.9) return 'bg-score-poor';
   if (ratio >= 0.7) return 'bg-score-average';
@@ -44,9 +52,7 @@ export function KpiCards({ data, isAdmin }: { data: GlobalDashboard; isAdmin: bo
   const showUsers = isAdmin && data.activeUsers !== undefined;
 
   return (
-    <div
-      className={cn('grid gap-4 sm:grid-cols-2', showUsers ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}
-    >
+    <div className={kpiGridClass(showUsers ? 5 : 4)}>
       <Kpi icon={FolderKanban} label="Projetos" caption="Projetos cadastrados">
         {formatNumber(data.projectsCount)}
       </Kpi>
@@ -103,9 +109,7 @@ export function KpiCards({ data, isAdmin }: { data: GlobalDashboard; isAdmin: bo
 
 export function KpiCardsSkeleton({ count = 5 }: { count?: number }) {
   return (
-    <div
-      className={cn('grid gap-4 sm:grid-cols-2', count === 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}
-    >
+    <div className={kpiGridClass(count)}>
       {Array.from({ length: count }, (_, i) => (
         <Card key={i} className="gap-3 py-5">
           <CardContent className="space-y-3 px-5">

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,7 +62,7 @@ function PeriodSelector({ days, onChange }: { days: number; onChange: (days: num
 }
 
 /** Loading layout, shared by the Suspense fallback (page.tsx) and the pending query state. */
-export function DashboardSkeleton() {
+export function DashboardSkeleton({ kpiCount = 4 }: { kpiCount?: number }) {
   return (
     <div
       className="space-y-6"
@@ -73,7 +74,7 @@ export function DashboardSkeleton() {
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-72 max-w-full" />
       </div>
-      <KpiCardsSkeleton />
+      <KpiCardsSkeleton count={kpiCount} />
       <div className="grid gap-4 lg:grid-cols-3">
         <ChartCardSkeleton className="lg:col-span-2" />
         <ChartCardSkeleton />
@@ -91,7 +92,18 @@ export function DashboardView() {
   const { openCreateProject } = useCreateProjectDialog();
   const { data: me } = useMe();
   const isAdmin = me?.role === 'ADMIN';
-  const { data, isPending, isError, error, refetch, isFetching } = useGlobalDashboard(days);
+  const { data, isError, error, refetch, isFetching } = useGlobalDashboard(days);
+
+  // Normalize garbage ?days= (e.g. "abc", "7x") to the default period in the URL.
+  const rawDays = searchParams.get('days');
+  const invalidDays = rawDays !== null && String(days) !== rawDays;
+  useEffect(() => {
+    if (invalidDays) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('days', String(days));
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    }
+  }, [invalidDays, days, searchParams, pathname, router]);
 
   function setDays(next: number) {
     const params = new URLSearchParams(searchParams.toString());
@@ -99,9 +111,10 @@ export function DashboardView() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }
 
-  if (isPending && !isError) return <DashboardSkeleton />;
+  // Wait for the role too, so the KPI grid does not flip from 4 to 5 columns.
+  if ((!data && !isError) || (data && !me)) return <DashboardSkeleton kpiCount={isAdmin ? 5 : 4} />;
 
-  if (isError || !data) {
+  if (!data) {
     return (
       <div className="space-y-6">
         <PageHeader />
