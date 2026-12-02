@@ -60,3 +60,28 @@ describe('session cookie attributes', () => {
     await prisma.$disconnect();
   });
 });
+
+describe('PageSpeed env', () => {
+  it('defaults concurrency 2, timeout 60000 and treats blank key as unset', () => {
+    const env = loadEnv({ ...base, GOOGLE_PSI_API_KEY: '' });
+    expect(env).toMatchObject({
+      GOOGLE_PSI_API_KEY: undefined,
+      PSI_MAX_CONCURRENCY: 2,
+      PSI_REQUEST_TIMEOUT_MS: 60000,
+    });
+  });
+  it('parses explicit values and rejects invalid concurrency', () => {
+    const env = loadEnv({
+      ...base,
+      GOOGLE_PSI_API_KEY: 'k',
+      PSI_MAX_CONCURRENCY: '3',
+      PSI_REQUEST_TIMEOUT_MS: '30000',
+    });
+    expect(env).toMatchObject({
+      GOOGLE_PSI_API_KEY: 'k',
+      PSI_MAX_CONCURRENCY: 3,
+      PSI_REQUEST_TIMEOUT_MS: 30000,
+    });
+    expect(() => loadEnv({ ...base, PSI_MAX_CONCURRENCY: '0' })).toThrow(/PSI_MAX_CONCURRENCY/);
+  });
+});

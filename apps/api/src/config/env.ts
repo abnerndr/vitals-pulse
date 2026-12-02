@@ -21,6 +21,13 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v && v.length > 0 ? v : undefined)),
+  // Google PageSpeed Insights (spec §4.1). Key is optional: without it Google applies a tiny shared quota.
+  GOOGLE_PSI_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+  PSI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
+  PSI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(60000),
 });
 
 export type Env = z.infer<typeof envSchema>;

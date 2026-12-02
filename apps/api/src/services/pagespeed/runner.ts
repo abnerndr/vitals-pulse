@@ -1,0 +1,153 @@
+import type { RunStrategy, TriggerType } from '@vitalspulse/shared';
+import { loadEnv } from '../../config/env.js';
+import type { PagespeedRun, Prisma } from '../../generated/prisma/client.js';
+import { HttpError } from '../../lib/http-error.js';
+import { prisma } from '../../lib/prisma.js';
+import { assertPublicHttpUrl, type LookupFn } from '../../lib/ssrf.js';
+import { runPagespeedAction } from '../../lib/usage.js';
+import { createPsiClient, PsiError, type PsiClient } from './client.js';
+import { parsePsiResponse } from './parse.js';
+
+export interface RunOptions {
+  trigger: TriggerType;
+  userId?: string | null;
+}
+
+export interface RunnerDeps {
+  client: PsiClient;
+  maxConcurrency: number;
+  lookup?: LookupFn;
+}
+
+/** Minimal in-process semaphore (no queue library). */
+function createSemaphore(max: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async function limit<T>(fn: () => Promise<T>): Promise<T> {
+    if (active >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+    else active++;
+    try {
+      return await fn();
+    } finally {
+      const next = waiting.shift();
+      if (next)
+        next(); // hand the slot over
+      else active--;
+    }
+  };
+}
+
+export function createRunner(deps: RunnerDeps) {
+  const limit = createSemaphore(deps.maxConcurrency);
+  const running = new Set<string>(); // `${itemId}:${strategy}`
+
+  async function runStrategy(
+    item: { id: string; projectId: string; url: string },
+    strategy: RunStrategy,
+    opts: RunOptions,
+  ): Promise<PagespeedRun> {
+    const executedAt = new Date();
+    const started = Date.now();
+    const base = {
+      itemId: item.id,
+      projectId: item.projectId,
+      strategy,
+      triggerType: opts.trigger,
+      executedAt,
+    };
+    const logAttempt = (a: { statusCode: number | null; success: boolean; latencyMs: number }) =>
+      prisma.usageLog
+        .create({
+          data: {
+            projectId: item.projectId,
+            userId: opts.userId ?? null,
+            source: 'PAGESPEED_API',
+            actionName: runPagespeedAction(strategy, opts.trigger),
+            statusCode: a.statusCode,
+            success: a.success,
+            latencyMs: a.latencyMs,
+          },
+        })
+        .then(() => undefined);
+
+    try {
+      const json = await limit(() => deps.client.run(item.url, strategy, logAttempt));
+      const m = parsePsiResponse(json);
+      return await prisma.pagespeedRun.create({
+        data: {
+          ...base,
+          status: 'SUCCESS',
+          ...m,
+          opportunitiesJson: m.opportunitiesJson as unknown as Prisma.InputJsonValue,
+          durationMs: Date.now() - started,
+        },
+      });
+    } catch (e) {
+      const message = e instanceof PsiError ? e.message : 'Erro inesperado ao executar o PageSpeed';
+      return prisma.pagespeedRun.create({
+        data: { ...base, status: 'ERROR', errorMessage: message, durationMs: Date.now() - started },
+      });
+    }
+  }
+
+  /**
+   * Runs the item's strategies (BOTH = MOBILE then DESKTOP). Google failures are recorded as ERROR runs,
+   * never thrown. Throws only HttpError 404 (item), 400 (SSRF) and 409 (already running).
+   */
+  async function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
+    const item = await prisma.monitoredItem.findUnique({ where: { id: itemId } });
+    if (!item) throw new HttpError(404, 'Item não encontrado');
+    await assertPublicHttpUrl(item.url, { lookup: deps.lookup });
+
+    const strategies: RunStrategy[] =
+      item.strategy === 'BOTH' ? ['MOBILE', 'DESKTOP'] : [item.strategy];
+    const keys = strategies.map((s) => `${item.id}:${s}`);
+    if (keys.some((k) => running.has(k))) throw new HttpError(409, 'Execução já em andamento');
+    keys.forEach((k) => running.add(k));
+
+    try {
+      await prisma.monitoredItem.update({
+        where: { id: item.id },
+        data: { lastStatus: 'RUNNING' },
+      });
+      const runs: PagespeedRun[] = [];
+      try {
+        for (const strategy of strategies) runs.push(await runStrategy(item, strategy, opts));
+      } catch (e) {
+        await prisma.monitoredItem
+          .update({ where: { id: item.id }, data: { lastStatus: 'ERROR', lastRunAt: new Date() } })
+          .catch(() => undefined);
+        throw e;
+      }
+      await prisma.monitoredItem.update({
+        where: { id: item.id },
+        data: {
+          lastStatus: runs.every((r) => r.status === 'SUCCESS') ? 'SUCCESS' : 'ERROR',
+          lastRunAt: new Date(),
+        },
+      });
+      return runs;
+    } finally {
+      keys.forEach((k) => running.delete(k));
+    }
+  }
+
+  return { runItem };
+}
+
+let defaultRunner: ReturnType<typeof createRunner> | undefined;
+
+/** Production entry point: configured from env on first use. */
+export function runItem(itemId: string, opts: RunOptions): Promise<PagespeedRun[]> {
+  if (!defaultRunner) {
+    const env = loadEnv();
+    defaultRunner = createRunner({
+      client: createPsiClient({
+        apiKey: env.GOOGLE_PSI_API_KEY,
+        timeoutMs: env.PSI_REQUEST_TIMEOUT_MS,
+      }),
+      maxConcurrency: env.PSI_MAX_CONCURRENCY,
+    });
+  }
+  return defaultRunner.runItem(itemId, opts);
+}
