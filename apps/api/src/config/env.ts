@@ -7,6 +7,16 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   WEB_ORIGIN: z.url(),
   // Empty string (as in a blank .env line) means "no Domain attribute".
+  // false | true | hop count (e.g. "1"); passed to Fastify trustProxy.
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((v): boolean | number => {
+      if (!v || v === 'false') return false;
+      if (v === 'true') return true;
+      const n = Number(v);
+      return Number.isInteger(n) && n >= 0 ? n : false;
+    }),
   COOKIE_DOMAIN: z
     .string()
     .optional()
@@ -15,9 +25,19 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+const envSchemaChecked = envSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV === 'production' && env.JWT_SECRET.startsWith('replace-with')) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['JWT_SECRET'],
+      message: 'JWT_SECRET is still the .env.example placeholder; set a real random secret',
+    });
+  }
+});
+
 /** Parses and validates the environment once; throws a readable error listing every problem. */
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  const parsed = envSchemaChecked.safeParse(source);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((i) => `${i.path.join('.') || 'env'}: ${i.message}`)

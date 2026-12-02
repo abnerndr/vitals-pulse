@@ -79,6 +79,18 @@ describe('auth', () => {
     expect(res.statusCode).toBe(415);
   });
 
+  it('rejects text/plain login bodies (cross-site form style) with 400', async () => {
+    await createUser({ email: 'a@example.com' });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'content-type': 'text/plain' },
+      payload: JSON.stringify({ email: 'a@example.com', password: PASSWORD }),
+    });
+    expect([400, 415]).toContain(res.statusCode);
+    expect(res.cookies).toHaveLength(0);
+  });
+
   it('GET /api/auth/me requires a session (401 without cookie, 401 with garbage cookie)', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/auth/me' })).statusCode).toBe(401);
     const bad = await app.inject({

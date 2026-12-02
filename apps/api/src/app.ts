@@ -1,6 +1,10 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyServerOptions,
+} from 'fastify';
 import { loadEnv, type Env } from './config/env.js';
 import { HttpError } from './lib/http-error.js';
 import { authPlugin } from './plugins/auth.js';
@@ -17,12 +21,22 @@ export interface BuildAppOptions {
 
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   const env = opts.env ?? loadEnv();
-  const app = Fastify({ logger: opts.logger ?? env.NODE_ENV !== 'test' });
+  const serverOptions: FastifyServerOptions = {
+    logger: opts.logger ?? env.NODE_ENV !== 'test',
+    // Fastify accepts a hop count at runtime; its typings omit number.
+    trustProxy: env.TRUST_PROXY as FastifyServerOptions['trustProxy'],
+  };
+  const app = Fastify(serverOptions);
 
-  // CSRF defence (no CSRF tokens): the session cookie is SameSite=Lax, CORS only allows
-  // WEB_ORIGIN, and Fastify's default parsers reject any body that is not application/json
-  // (415), which a cross-site HTML form cannot send without a CORS preflight.
-  await app.register(cors, { origin: env.WEB_ORIGIN, credentials: true });
+  // CSRF defence (no CSRF tokens): the session cookie is SameSite=Lax (not sent on cross-site
+  // POST/PATCH), CORS only allows WEB_ORIGIN, and every body is validated with a Zod object
+  // schema. Fastify also parses text/plain (as a string, which a cross-site form can send), but
+  // a string never passes an object schema, so such requests get 400. Non-JSON/text types get 415.
+  await app.register(cors, {
+    origin: env.WEB_ORIGIN,
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
   // global:false => only routes that opt in via config.rateLimit are limited (login).
   await app.register(rateLimit, { global: false });
   await app.register(authPlugin, { env });

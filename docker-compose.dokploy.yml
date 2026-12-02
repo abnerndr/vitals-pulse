@@ -31,6 +31,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-vitalspulse}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vitalspulse}?schema=public
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
       WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:?SEED_ADMIN_NAME is required}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?SEED_ADMIN_EMAIL is required}

@@ -19,6 +19,21 @@ describe('loadEnv', () => {
   });
 });
 
+describe('production hardening', () => {
+  it('rejects the .env.example JWT_SECRET placeholder in production only', () => {
+    const secret = 'replace-with-a-long-random-string-min-32-chars';
+    expect(() => loadEnv({ ...base, JWT_SECRET: secret, NODE_ENV: 'production' })).toThrow(
+      /placeholder/,
+    );
+    expect(() => loadEnv({ ...base, JWT_SECRET: secret, NODE_ENV: 'development' })).not.toThrow();
+  });
+  it('parses TRUST_PROXY as boolean or hop count (default false)', () => {
+    expect(loadEnv(base).TRUST_PROXY).toBe(false);
+    expect(loadEnv({ ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(loadEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+  });
+});
+
 describe('session cookie attributes', () => {
   it('is Secure in production and carries COOKIE_DOMAIN when set', async () => {
     const { createUser, resetUsers } = await import('./support/helpers.js');
