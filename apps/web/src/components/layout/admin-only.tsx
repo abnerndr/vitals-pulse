@@ -4,12 +4,14 @@ import { ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useMounted } from '@/hooks/use-mounted';
 import { useMe } from '@/lib/queries/auth';
 
 /** Renders children for ADMIN only; MEMBER sees an "Acesso restrito" state. */
 export function AdminOnly({ children }: { children: React.ReactNode }) {
   const { data: me, isPending, isError, refetch } = useMe();
-  if (isPending) return <Skeleton className="h-32 w-full max-w-xl" />;
+  const mounted = useMounted();
+  if (!mounted || isPending) return <Skeleton className="h-32 w-full max-w-xl" />;
   if (isError) {
     return (
       <Card className="max-w-xl">

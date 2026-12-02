@@ -1,13 +1,18 @@
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { AdminOnly } from '@/components/layout/admin-only';
+import { UsageSkeleton, UsageView } from '@/components/usage/usage-view';
 
-// Placeholder: T14 fills the usage & quotas screen.
+export const metadata: Metadata = { title: 'Uso & Cotas' };
+
+// Session specific data: fetched client-side (R2). useSearchParams (?days=) needs a Suspense
+// boundary under cacheComponents. AdminOnly gates the UI; the API enforces ADMIN.
 export default function UsagePage() {
   return (
     <AdminOnly>
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Uso &amp; Cotas</h1>
-        <p className="text-muted-foreground text-sm">O consumo da API e do MCP aparecerá aqui.</p>
-      </div>
+      <Suspense fallback={<UsageSkeleton />}>
+        <UsageView />
+      </Suspense>
     </AdminOnly>
   );
 }

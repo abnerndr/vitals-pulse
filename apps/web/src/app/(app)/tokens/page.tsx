@@ -1,11 +1,10 @@
-// Placeholder: replaced by the Tokens MCP screen in a later task.
+import type { Metadata } from 'next';
+import { TokensView } from '@/components/tokens/tokens-view';
+
+export const metadata: Metadata = { title: 'Tokens MCP' };
+
+// Session specific data (token list, role): fetched client-side (R2). Admin-only actions are
+// hidden for MEMBER in the UI and enforced by the API (R4).
 export default function TokensPage() {
-  return (
-    <div className="space-y-1">
-      <h1 className="text-xl font-semibold tracking-tight">Tokens MCP</h1>
-      <p className="text-muted-foreground text-sm">
-        A gestão de tokens e as instruções de conexão MCP aparecerão aqui.
-      </p>
-    </div>
-  );
+  return <TokensView />;
 }

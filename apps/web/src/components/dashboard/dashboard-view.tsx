@@ -34,7 +34,13 @@ function PageHeader({ action }: { action?: React.ReactNode }) {
   );
 }
 
-function PeriodSelector({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+export function PeriodSelector({
+  days,
+  onChange,
+}: {
+  days: number;
+  onChange: (days: number) => void;
+}) {
   return (
     <div
       role="group"

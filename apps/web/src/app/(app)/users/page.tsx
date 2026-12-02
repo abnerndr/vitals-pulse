@@ -1,13 +1,14 @@
+import type { Metadata } from 'next';
 import { AdminOnly } from '@/components/layout/admin-only';
+import { UsersView } from '@/components/users/users-view';
 
-// Placeholder: T14 fills the user management screen.
+export const metadata: Metadata = { title: 'Usuários' };
+
+// User data is session specific: fetched client-side (R2). AdminOnly gates the UI; the API enforces it.
 export default function UsersPage() {
   return (
     <AdminOnly>
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Usuários</h1>
-        <p className="text-muted-foreground text-sm">A gestão de usuários aparecerá aqui.</p>
-      </div>
+      <UsersView />
     </AdminOnly>
   );
 }

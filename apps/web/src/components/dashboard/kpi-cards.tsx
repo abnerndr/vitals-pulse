@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatNumber, formatPercent, ratioOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-function Kpi({
+export function Kpi({
   icon: Icon,
   label,
   caption,
@@ -40,7 +40,7 @@ function kpiGridClass(count: number) {
   );
 }
 
-function usageTone(ratio: number) {
+export function usageTone(ratio: number) {
   if (ratio >= 0.9) return 'bg-score-poor';
   if (ratio >= 0.7) return 'bg-score-average';
   return 'bg-score-good';
