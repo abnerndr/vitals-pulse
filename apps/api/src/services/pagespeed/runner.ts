@@ -198,6 +198,7 @@ export function getDefaultRunner(): Runner {
     defaultRunner = createRunner({
       client: createPsiClient({
         apiKey: env.GOOGLE_PSI_API_KEY,
+        endpoint: env.PSI_API_BASE_URL,
         timeoutMs: env.PSI_REQUEST_TIMEOUT_MS,
       }),
       maxConcurrency: env.PSI_MAX_CONCURRENCY,

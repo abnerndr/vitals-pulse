@@ -49,6 +49,8 @@ export function useCreateProject() {
   });
 }
 
+export const ITEMS_POLL_MS = 3000;
+
 export const projectKey = (slug: string) => ['project', slug] as const;
 export const projectItemsKey = (slug: string) => [...projectKey(slug), 'items'] as const;
 export const projectMetricsKey = (slug: string, filters: ProjectFilters) =>
@@ -62,6 +64,9 @@ export function useProjectItems(slug: string, enabled = true) {
     queryFn: async () =>
       (await api.get<{ items: ItemWithRuns[] }>(`/api/projects/${encodeURIComponent(slug)}/items`))
         .data.items,
+    // Short polling only while some run is in flight (manual or cron); idle otherwise.
+    refetchInterval: (query) =>
+      query.state.data?.some((i) => i.lastStatus === 'RUNNING') ? ITEMS_POLL_MS : false,
   });
 }
 

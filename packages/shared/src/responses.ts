@@ -57,6 +57,8 @@ export const opportunitySchema = z.object({
   id: z.string(),
   title: z.string(),
   displayValue: z.string().nullable().optional(),
+  description: z.string().optional(),
+  score: z.number().nullable().optional(),
   savingsMs: z.number().nullable().optional(),
   savingsBytes: z.number().nullable().optional(),
 });

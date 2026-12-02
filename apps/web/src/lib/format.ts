@@ -98,3 +98,46 @@ export function formatDateTime(iso: string): string {
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`;
 }
+
+/** Bytes as pt-BR: 340 -> "340 B", 1536 -> "1,5 KB", 2_400_000 -> "2,3 MB". */
+export function formatBytes(bytes: number | null | undefined): string {
+  if (bytes == null) return '—';
+  const units = ['B', 'KB', 'MB', 'GB'] as const;
+  let value = bytes;
+  let i = 0;
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+  const digits = i === 0 ? 0 : 1;
+  return `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits }).format(value)} ${units[i]}`;
+}
+
+/** "02/12 08:30" style stamp of an instant in an IANA timezone, with weekday: "qua., 02/12 08:30". */
+export function formatDateTimeInZone(iso: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('pt-BR', {
+      timeZone,
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(iso));
+  } catch {
+    return formatDateTime(iso);
+  }
+}
+
+/** Relative pt-BR time: "em 3 horas", "há 5 minutos"; `now` is injectable for tests. */
+export function formatRelative(iso: string, now: number = Date.now()): string {
+  const diffSec = Math.round((new Date(iso).getTime() - now) / 1000);
+  const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
+  const abs = Math.abs(diffSec);
+  if (abs < 45) return rtf.format(0, 'second');
+  if (abs < 45 * 60) return rtf.format(Math.round(diffSec / 60), 'minute');
+  if (abs < 22 * 3600) return rtf.format(Math.round(diffSec / 3600), 'hour');
+  if (abs < 26 * 86400) return rtf.format(Math.round(diffSec / 86400), 'day');
+  return rtf.format(Math.round(diffSec / (30 * 86400)), 'month');
+}

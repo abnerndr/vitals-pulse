@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -17,6 +17,7 @@ import {
   type ProjectFilters,
   type ProjectTab,
 } from '@/lib/project-filters';
+import { useRunCompletionWatcher } from '@/lib/queries/items';
 import { projectKey, useProject, useProjectItems } from '@/lib/queries/projects';
 import { ItemsTab } from './items-tab';
 import { OverviewSkeleton, OverviewTab } from './overview-tab';
@@ -50,6 +51,8 @@ export function ProjectView({ slug }: { slug: string }) {
   const [gone, setGone] = useState(false);
   const project = useProject(slug, !gone);
   const items = useProjectItems(slug, !gone);
+  useRunCompletionWatcher(slug, items.data);
+  const openNew = searchParams.get('new') === '1';
 
   // After a delete: stop observing, forget the cached detail/items/metrics (the slug can be
   // reused by a new project) and leave. No refetch can fire because the observers are disabled.
@@ -70,6 +73,14 @@ export function ProjectView({ slug }: { slug: string }) {
     if (mode === 'push') router.push(href, { scroll: false });
     else router.replace(href, { scroll: false });
   }
+
+  // ?new=1 (overview empty-state CTA) is consumed by the Items tab: drop it from the URL.
+  const clearNew = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('new');
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [router, pathname]);
 
   useEffect(() => {
     if (!gone && (dirty || staleItem)) {
@@ -145,11 +156,15 @@ export function ProjectView({ slug }: { slug: string }) {
             items={items.data ?? []}
             filters={filters}
             onFiltersChange={(next) => navigate({ filters: next, tab }, 'replace')}
-            onGoToItems={() => navigate({ filters, tab: 'items' }, 'push')}
+            onGoToItems={() => {
+              const qs = toSearchParams({ filters, tab: 'items' });
+              qs.set('new', '1');
+              router.push(`${pathname}?${qs.toString()}`, { scroll: false });
+            }}
           />
         </TabsContent>
         <TabsContent value="items">
-          <ItemsTab slug={slug} />
+          <ItemsTab slug={slug} openNew={openNew && tab === 'items'} onNewHandled={clearNew} />
         </TabsContent>
       </Tabs>
     </div>

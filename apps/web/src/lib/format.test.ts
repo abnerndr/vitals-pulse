@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatBucket,
+  formatBytes,
+  formatDateTimeInZone,
+  formatRelative,
   formatCls,
   formatDate,
   formatDateTime,
@@ -95,5 +98,25 @@ describe('formatDate / formatDateTime', () => {
   });
   it('renders instants in Sao Paulo time', () => {
     expect(formatDateTime('2026-12-02T01:30:00.000Z')).toBe('01/12/2026 22:30');
+  });
+});
+
+describe('formatBytes / formatRelative / formatDateTimeInZone', () => {
+  it('formats bytes in pt-BR', () => {
+    expect(formatBytes(340)).toBe('340 B');
+    expect(formatBytes(1536)).toBe('1,5 KB');
+    expect(formatBytes(2_400_000)).toBe('2,3 MB');
+    expect(formatBytes(null)).toBe('—');
+  });
+  it('formats relative time', () => {
+    const now = Date.parse('2026-12-02T12:00:00Z');
+    expect(formatRelative('2026-12-02T15:00:00Z', now)).toBe('em 3 horas');
+    expect(formatRelative('2026-12-02T11:55:00Z', now)).toBe('há 5 minutos');
+    expect(formatRelative('2026-12-05T12:00:00Z', now)).toBe('em 3 dias');
+  });
+  it('formats an instant in the given timezone', () => {
+    const s = formatDateTimeInZone('2026-12-02T11:30:00Z', 'America/Sao_Paulo');
+    expect(s).toContain('08:30');
+    expect(s).toContain('02/12');
   });
 });

@@ -25,6 +25,8 @@ export class PsiError extends Error {
 
 export interface PsiClientOptions {
   apiKey?: string;
+  /** Override of the PSI endpoint (local mock in smoke tests); defaults to Google. */
+  endpoint?: string;
   timeoutMs: number;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
@@ -65,7 +67,7 @@ export function createPsiClient(opts: PsiClientOptions): PsiClient {
     });
     for (const c of CATEGORIES) q.append('category', c);
     if (opts.apiKey) q.set('key', opts.apiKey);
-    return `${PSI_ENDPOINT}?${q.toString()}`;
+    return `${opts.endpoint ?? PSI_ENDPOINT}?${q.toString()}`;
   }
 
   return {

@@ -26,6 +26,11 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+  // Overrides the PSI endpoint URL (default: Google). Meant for local mocks in smoke tests only.
+  PSI_API_BASE_URL: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
   PSI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   PSI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(60000),
   // Browser Origins allowed on /mcp (R7). Requests without Origin (CLI/desktop clients) always pass.
