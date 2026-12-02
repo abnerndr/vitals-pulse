@@ -21,8 +21,10 @@ const member = {
   password: 'member-pass-123',
 };
 
+let memberId;
+let projectSlug;
 const browser = await chromium.launch({
-  executablePath: '/usr/bin/google-chrome',
+  executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   headless: true,
   args: ['--no-sandbox'],
 });
@@ -69,6 +71,7 @@ try {
   await page.getByRole('button', { name: 'Criar projeto' }).last().click();
   await page.waitForURL(/\/projects\/smoke-loja-/);
   const slug = new URL(page.url()).pathname.split('/')[2];
+  projectSlug = slug;
   step(`create project redirects to /projects/${slug}`);
   await page.getByRole('heading', { name: projectName }).waitFor();
   const sidebarProject = page
@@ -104,6 +107,7 @@ try {
     headers: { Origin: WEB },
   });
   assert.equal(res.status(), 201, `create member: ${res.status()} ${await res.text()}`);
+  memberId = (await res.json()).user.id;
   step('MEMBER user created via POST /api/users');
 
   // mobile with sidebar sheet
@@ -149,6 +153,17 @@ try {
   await page.waitForURL(`${WEB}/`);
   step('expired notice shown; malicious next falls back to /');
 
+  // cleanup (page is logged in as admin again): remove the smoke project, deactivate the member
+  const origin = { Origin: WEB };
+  const del = await page
+    .context()
+    .request.delete(`${API}/api/projects/${projectSlug}`, { headers: origin });
+  assert.ok(del.status() < 300, `delete project: ${del.status()}`);
+  const off = await page
+    .context()
+    .request.patch(`${API}/api/users/${memberId}`, { data: { isActive: false }, headers: origin });
+  assert.equal(off.status(), 200, `deactivate member: ${off.status()}`);
+  step('cleanup: smoke project deleted, member deactivated');
   console.log('SMOKE PASSED');
 } catch (e) {
   console.error('SMOKE FAILED', e);

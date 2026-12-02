@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
+import { AppShellSkeleton } from '@/components/layout/app-shell-skeleton';
 
 // Client shell: all authenticated data is fetched client-side (R2). proxy.ts only
 // checks the cookie; the API validates the session on every request.
@@ -7,7 +8,7 @@ import { AppShell } from '@/components/layout/app-shell';
 // cacheComponents.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<AppShellSkeleton />}>
       <AppShell>{children}</AppShell>
     </Suspense>
   );

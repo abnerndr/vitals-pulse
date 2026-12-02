@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import type { LoginInput, UserResponse } from '@vitalspulse/shared';
 import { api } from '@/lib/api';
 
@@ -30,6 +31,11 @@ export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       await api.post('/api/auth/logout');
+    },
+    onError: () => {
+      toast.error(
+        'Não foi possível encerrar a sessão no servidor. Você foi desconectado localmente.',
+      );
     },
     onSettled: () => {
       queryClient.clear();

@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useProjects } from '@/lib/queries/projects';
 
@@ -14,12 +15,15 @@ const TITLES: Record<string, string> = {
 
 export function AppHeader() {
   const pathname = usePathname();
-  const { data: projects } = useProjects();
+  const { data: projects, isPending } = useProjects();
 
-  let crumbs: string[];
+  let crumbs: (string | null)[];
   if (pathname.startsWith('/projects/')) {
     const slug = decodeURIComponent(pathname.split('/')[2] ?? '');
-    crumbs = ['Projetos', projects?.find((p) => p.slug === slug)?.name ?? slug];
+    crumbs = [
+      'Projetos',
+      isPending ? null : (projects?.find((p) => p.slug === slug)?.name ?? 'Projeto'),
+    ];
   } else {
     crumbs = [TITLES[pathname] ?? 'VitalsPulse'];
   }
@@ -33,7 +37,7 @@ export function AppHeader() {
           <span key={i} className="flex items-center gap-1.5">
             {i > 0 ? <span className="text-muted-foreground">/</span> : null}
             <span className={i === crumbs.length - 1 ? 'font-medium' : 'text-muted-foreground'}>
-              {crumb}
+              {crumb ?? <Skeleton className="h-4 w-24" />}
             </span>
           </span>
         ))}

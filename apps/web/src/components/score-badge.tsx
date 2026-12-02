@@ -19,6 +19,8 @@ export function ScoreBadge({
   return (
     <span
       data-band={band ?? 'none'}
+      role="img"
+      aria-label={score == null ? 'Sem pontuação' : `Performance ${Math.round(score)}`}
       className={cn(
         'inline-flex h-5 min-w-7 items-center justify-center rounded-md px-1.5 font-mono text-xs font-medium tabular-nums',
         band ? BAND_CLASS[band] : 'bg-muted text-muted-foreground',
