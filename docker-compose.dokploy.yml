@@ -1,5 +1,15 @@
-# Production stack for Dokploy. Set variables in the Dokploy environment tab (see .env.example).
-# The api must stay at a single replica (node-cron would double-fire otherwise).
+# VitalsPulse - production stack for Dokploy (Compose project). Full guide: docs/deploy-dokploy.md
+#
+# Variables come from the Dokploy "Environment" tab (see .env.example); `:?` marks required ones.
+#
+# Networks
+#   internal        postgres <-> api <-> web. Isolated: postgres is NEVER published (no `ports:`).
+#   dokploy-network Dokploy's external network, joined only by api and web so Traefik can route
+#                   the domains configured in Dokploy -> Domains:
+#                     vitals.seudominio.com       -> service web, port 3000, HTTPS (Let's Encrypt)
+#                     api-vitals.seudominio.com   -> service api, port 3333, HTTPS (also serves /mcp)
+#
+# The api service MUST stay at a single replica (see the comment on `deploy` below).
 services:
   postgres:
     image: postgres:16-alpine
@@ -28,45 +38,73 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3333
+      # Built from the Postgres variables. POSTGRES_PASSWORD is interpolated RAW into the URL, so it
+      # must be URL-safe (letters/digits only, e.g. `openssl rand -hex 24`); characters such as
+      # @ : / ? # % would break the connection string.
       DATABASE_URL: postgresql://${POSTGRES_USER:-vitalspulse}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vitalspulse}?schema=public
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
-      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (openssl rand -base64 48)}
+      # Behind Traefik: needed so the login rate limiter sees the real client IP.
       TRUST_PROXY: ${TRUST_PROXY:-true}
-      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required (https://vitals.seudominio.com)}
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:?SEED_ADMIN_NAME is required}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?SEED_ADMIN_EMAIL is required}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is required}
       GOOGLE_PSI_API_KEY: ${GOOGLE_PSI_API_KEY:-}
       PSI_MAX_CONCURRENCY: ${PSI_MAX_CONCURRENCY:-2}
-      PSI_REQUEST_TIMEOUT_MS: ${PSI_REQUEST_TIMEOUT_MS:-120000}
+      PSI_REQUEST_TIMEOUT_MS: ${PSI_REQUEST_TIMEOUT_MS:-60000}
+      # Comma-separated browser Origins allowed on /mcp. Empty = only clients that send no Origin.
       MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
-    # Migrate, seed (idempotent), then start. dist/server.js is created in T03.
-    command: >
-      sh -c "npx prisma migrate deploy && npx prisma db seed && node dist/server.js"
+    # The image entrypoint runs: prisma migrate deploy -> seed (idempotent) -> node dist/server.js.
+    # PID 1 is tini (installed in the image).
     deploy:
+      # DO NOT scale above 1: the cron scheduler (node-cron) runs inside the API process, so more
+      # replicas would run every scheduled PageSpeed job multiple times.
       replicas: 1
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3333/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     expose:
       - '3333'
-    networks: [internal]
+    networks: [internal, dokploy-network]
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
-        API_INTERNAL_URL: http://api:3333
+        # Public URL of the API as seen by the browser. Inlined into the JS bundle at build time:
+        # changing it requires a rebuild/redeploy of this service.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required (https://api-vitals.seudominio.com)}
     restart: unless-stopped
     depends_on:
-      - api
-    environment:
-      API_INTERNAL_URL: http://api:3333
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     expose:
       - '3000'
-    networks: [internal]
+    networks: [internal, dokploy-network]
 
 networks:
   internal:
+  dokploy-network:
+    external: true
 
 volumes:
   postgres_data:

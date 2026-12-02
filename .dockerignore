@@ -1,8 +1,16 @@
 **/node_modules
 **/dist
+**/dist-seed
 **/.next
+**/coverage
+**/*.log
+**/*.tsbuildinfo
+**/next-env.d.ts
 .git
 .superpowers
+.github
 **/.env
 **/.env.*
 !**/.env.example
+**/screenshots
+**/.turbo

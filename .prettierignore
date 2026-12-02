@@ -1,4 +1,5 @@
 dist
+dist-seed
 node_modules
 .next
 .superpowers

@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-seed/**',
       '**/node_modules/**',
       '**/.next/**',
       '**/next-env.d.ts',
