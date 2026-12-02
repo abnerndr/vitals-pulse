@@ -4,3 +4,4 @@ node_modules
 .superpowers
 docs
 pnpm-lock.yaml
+**/src/generated/**
