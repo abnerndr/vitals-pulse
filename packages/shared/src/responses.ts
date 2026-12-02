@@ -87,3 +87,30 @@ export const runResponseSchema = z.object({
   executedAt: dateTime,
 });
 export type RunResponse = z.infer<typeof runResponseSchema>;
+
+export const tokenStatusSchema = z.enum(['active', 'revoked', 'expired']);
+export type TokenStatus = z.infer<typeof tokenStatusSchema>;
+
+/** Token as listed: only the masked prefix, never the secret or its hash. */
+export const tokenResponseSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  project: z.object({ id: idSchema, name: z.string(), slug: z.string() }),
+  tokenPrefix: z.string(), // masked, e.g. "vps_live_8f3aXyZ…"
+  createdBy: z.object({ id: idSchema, name: z.string() }),
+  createdAt: dateTime,
+  expiresAt: dateTime.nullable(),
+  revokedAt: dateTime.nullable(),
+  lastUsedAt: dateTime.nullable(),
+  status: tokenStatusSchema,
+});
+export type TokenResponse = z.infer<typeof tokenResponseSchema>;
+
+export const tokenListResponseSchema = z.object({ tokens: z.array(tokenResponseSchema) });
+export type TokenListResponse = z.infer<typeof tokenListResponseSchema>;
+
+/** POST /api/tokens: the only response that ever carries the full secret. */
+export const tokenCreatedResponseSchema = z.object({
+  token: tokenResponseSchema.extend({ token: z.string() }),
+});
+export type TokenCreatedResponse = z.infer<typeof tokenCreatedResponseSchema>;

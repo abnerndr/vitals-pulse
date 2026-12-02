@@ -14,6 +14,7 @@ import { healthRoutes } from './routes/health.js';
 import { itemRoutes } from './routes/items.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { projectRoutes } from './routes/projects.js';
+import { tokenRoutes } from './routes/tokens.js';
 import { usageRoutes } from './routes/usage.js';
 import { userRoutes } from './routes/users.js';
 import { getDefaultRunner, type Runner } from './services/pagespeed/runner.js';
@@ -83,6 +84,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   };
   await app.register(itemRoutes, { runner, scheduler: opts.scheduler, lookup: opts.lookup });
   await app.register(metricsRoutes);
+  await app.register(tokenRoutes);
 
   const { scheduler } = opts;
   if (scheduler) app.addHook('onClose', async () => scheduler.stopAll());
