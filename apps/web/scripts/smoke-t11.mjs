@@ -67,7 +67,10 @@ let memberId;
 let adminCtx;
 
 try {
-  adminCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  adminCtx = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce', // deterministic chart screenshots
+  });
   const page = await adminCtx.newPage();
   let ignoreConsole = false;
   const consoleProblems = [];

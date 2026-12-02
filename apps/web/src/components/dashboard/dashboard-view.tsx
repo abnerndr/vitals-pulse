@@ -90,7 +90,7 @@ export function DashboardView() {
   const searchParams = useSearchParams();
   const days = parseDashboardPeriod(searchParams.get('days'));
   const { openCreateProject } = useCreateProjectDialog();
-  const { data: me } = useMe();
+  const { data: me, isPending: mePending } = useMe();
   const isAdmin = me?.role === 'ADMIN';
   const { data, isError, error, refetch, isFetching } = useGlobalDashboard(days);
 
@@ -111,8 +111,9 @@ export function DashboardView() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }
 
-  // Wait for the role too, so the KPI grid does not flip from 4 to 5 columns.
-  if ((!data && !isError) || (data && !me)) return <DashboardSkeleton kpiCount={isAdmin ? 5 : 4} />;
+  // Wait for the role too (only while pending; a failed /me counts as non-admin), so the KPI grid does not flip from 4 to 5 columns.
+  if ((!data && !isError) || (data && mePending))
+    return <DashboardSkeleton kpiCount={isAdmin ? 5 : 4} />;
 
   if (!data) {
     return (

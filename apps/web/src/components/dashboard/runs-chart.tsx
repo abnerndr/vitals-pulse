@@ -12,6 +12,7 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { formatDayMonth, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -30,6 +31,7 @@ const axisProps = { tickLine: false, axisLine: false, tickMargin: 8 } as const;
 const dateLabel = (label: unknown) => formatDayMonth(String(label));
 
 export function RunsChart({ series, days }: { series: Series; days: number }) {
+  const reducedMotion = useReducedMotion();
   return (
     <Card>
       <CardHeader>
@@ -39,7 +41,7 @@ export function RunsChart({ series, days }: { series: Series; days: number }) {
       <CardContent>
         <ChartContainer
           config={RUNS_CONFIG}
-          role="img"
+          role="group"
           aria-label={`Gráfico de área: execuções e erros por dia nos últimos ${days} dias`}
           className="aspect-auto h-64 w-full"
         >
@@ -62,7 +64,7 @@ export function RunsChart({ series, days }: { series: Series; days: number }) {
               content={<ChartTooltipContent indicator="dot" labelFormatter={dateLabel} />}
             />
             <Area
-              isAnimationActive={false}
+              isAnimationActive={!reducedMotion}
               dataKey="runs"
               type="monotone"
               stroke="var(--color-runs)"
@@ -70,7 +72,7 @@ export function RunsChart({ series, days }: { series: Series; days: number }) {
               fill="url(#fill-runs)"
             />
             <Area
-              isAnimationActive={false}
+              isAnimationActive={!reducedMotion}
               dataKey="errors"
               type="monotone"
               stroke="var(--color-errors)"
@@ -86,6 +88,7 @@ export function RunsChart({ series, days }: { series: Series; days: number }) {
 }
 
 export function McpChart({ series, days }: { series: Series; days: number }) {
+  const reducedMotion = useReducedMotion();
   return (
     <Card>
       <CardHeader>
@@ -95,7 +98,7 @@ export function McpChart({ series, days }: { series: Series; days: number }) {
       <CardContent>
         <ChartContainer
           config={MCP_CONFIG}
-          role="img"
+          role="group"
           aria-label={`Gráfico de barras: chamadas MCP por dia nos últimos ${days} dias`}
           className="aspect-auto h-64 w-full"
         >
@@ -108,7 +111,7 @@ export function McpChart({ series, days }: { series: Series; days: number }) {
               content={<ChartTooltipContent labelFormatter={dateLabel} />}
             />
             <Bar
-              isAnimationActive={false}
+              isAnimationActive={!reducedMotion}
               dataKey="mcpCalls"
               fill="var(--color-mcpCalls)"
               radius={[3, 3, 0, 0]}
