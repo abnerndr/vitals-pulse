@@ -5,3 +5,4 @@ node_modules
 docs
 pnpm-lock.yaml
 **/src/generated/**
+**/next-env.d.ts

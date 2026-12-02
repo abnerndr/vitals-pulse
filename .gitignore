@@ -8,3 +8,6 @@ coverage/
 .superpowers/
 *.log
 .turbo/
+next-env.d.ts
+*.tsbuildinfo
+apps/web/AGENTS.md
