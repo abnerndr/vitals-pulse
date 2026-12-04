@@ -145,6 +145,11 @@ function UserFooter() {
         </Avatar>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm leading-tight font-medium">{me?.name ?? '…'}</p>
+          {me?.organization ? (
+            <p className="text-muted-foreground truncate text-[11px] leading-tight">
+              {me.organization.name}
+            </p>
+          ) : null}
           {me ? (
             <Badge
               variant={me.role === 'ADMIN' ? 'default' : 'secondary'}
@@ -218,15 +223,13 @@ export function AppSidebar() {
               <NavLink href="/tokens" icon={KeyRound}>
                 Tokens MCP
               </NavLink>
+              <NavLink href="/users" icon={Users}>
+                Usuários
+              </NavLink>
               {isAdmin ? (
-                <>
-                  <NavLink href="/users" icon={Users}>
-                    Usuários
-                  </NavLink>
-                  <NavLink href="/usage" icon={BarChart3}>
-                    Uso &amp; Cotas
-                  </NavLink>
-                </>
+                <NavLink href="/usage" icon={BarChart3}>
+                  Uso &amp; Cotas
+                </NavLink>
               ) : null}
             </SidebarMenu>
           </SidebarGroupContent>

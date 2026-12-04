@@ -37,10 +37,10 @@ beforeEach(async () => {
   await resetAll();
   const user = await createUser();
   const project = await prisma.project.create({
-    data: { name: 'Loja Virtual São Paulo', slug: 'loja-sp', createdById: user.id },
+    data: { name: 'Loja Virtual São Paulo', slug: 'loja-sp', createdById: user.id, organizationId: user.organizationId },
   });
   const other = await prisma.project.create({
-    data: { name: 'Outro', slug: 'outro', createdById: user.id },
+    data: { name: 'Outro', slug: 'outro', createdById: user.id, organizationId: user.organizationId },
   });
   ctx = { tokenId: 'tok', project: { id: project.id, name: project.name, slug: project.slug } };
   const mk = (projectId: string, label: string, url: string, isActive = true) =>

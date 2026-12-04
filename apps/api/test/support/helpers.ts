@@ -12,14 +12,18 @@ export async function makeApp(): Promise<FastifyInstance> {
 }
 
 export async function resetUsers(): Promise<void> {
+  await prisma.invitation.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.organization.deleteMany();
 }
 
 /** Clears everything user-linked (projects restrict user deletion; items/runs/tokens cascade). */
 export async function resetAll(): Promise<void> {
   await prisma.usageLog.deleteMany();
+  await prisma.invitation.deleteMany();
   await prisma.project.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.organization.deleteMany();
 }
 
 export async function createUser(
@@ -29,15 +33,28 @@ export async function createUser(
     role: 'ADMIN' | 'MEMBER';
     isActive: boolean;
     password: string;
+    organizationId: string;
   }> = {},
 ) {
-  const { password = PASSWORD, ...rest } = overrides;
+  const { password = PASSWORD, organizationId, ...rest } = overrides;
+  // Tests that create several users without an org share the oldest one, matching the
+  // single-tenant fixtures. Pass organizationId to place a user in another organization.
+  const orgId =
+    organizationId ??
+    (await prisma.organization.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } }))
+      ?.id ??
+    (
+      await prisma.organization.create({
+        data: { name: 'Org', slug: `org-${Math.random().toString(36).slice(2)}` },
+      })
+    ).id;
   return prisma.user.create({
     data: {
       name: 'Test User',
       email: `user-${Math.random().toString(36).slice(2)}@example.com`,
       role: 'MEMBER',
       ...rest,
+      organizationId: orgId,
       passwordHash: await hashPassword(password),
     },
   });

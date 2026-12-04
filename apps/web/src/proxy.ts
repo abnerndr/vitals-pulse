@@ -13,6 +13,8 @@ export function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
   const hasSession = request.cookies.has(SESSION_COOKIE);
 
+  if (pathname === '/convite') return NextResponse.next();
+
   if (pathname === '/login') {
     if (hasSession && searchParams.get('expired') === '1') {
       const response = NextResponse.next();

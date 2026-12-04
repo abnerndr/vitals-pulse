@@ -21,7 +21,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatDate } from '@/lib/format';
 import { useMe } from '@/lib/queries/auth';
-import { useUsers } from '@/lib/queries/users';
+import { useInvitations, useOrganizations, useUsers } from '@/lib/queries/users';
 import { cn } from '@/lib/utils';
 import {
   EditUserDialog,
@@ -121,7 +121,10 @@ function UsersTableSkeleton() {
 
 function UsersContent() {
   const { data: me } = useMe();
+  const isAdmin = me?.role === 'ADMIN';
   const { data: users, isError, error, refetch, isFetching } = useUsers();
+  const invitations = useInvitations();
+  const organizations = useOrganizations(isAdmin);
   const [query, setQuery] = useState('');
   const [newOpen, setNewOpen] = useState(false);
   const [editing, setEditing] = useState<UserResponse | null>(null);
@@ -136,7 +139,9 @@ function UsersContent() {
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Usuários</h1>
           <p className="text-muted-foreground text-sm">
-            Crie contas, defina papéis e controle quem pode acessar o painel.
+            {isAdmin
+              ? 'Você vê todas as organizações. Inclua alguém na sua ou envie um convite.'
+              : `Pessoas da organização ${me?.organization.name ?? ''}. Inclua alguém ou envie um convite.`}
           </p>
         </div>
         <Button onClick={() => setNewOpen(true)} data-testid="new-user">
@@ -191,11 +196,12 @@ function UsersContent() {
                   <TableRow>
                     <TableHead>Nome</TableHead>
                     <TableHead>E-mail</TableHead>
+                    {isAdmin ? <TableHead>Organização</TableHead> : null}
                     <TableHead>Papel</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Último login</TableHead>
                     <TableHead>Criado em</TableHead>
-                    <TableHead className="text-right">Ações</TableHead>
+                    {isAdmin ? <TableHead className="text-right">Ações</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -212,6 +218,7 @@ function UsersContent() {
                           ) : null}
                         </TableCell>
                         <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                        {isAdmin ? <TableCell>{u.organization.name}</TableCell> : null}
                         <TableCell>
                           <RoleBadge role={u.role} />
                         </TableCell>
@@ -224,33 +231,35 @@ function UsersContent() {
                         <TableCell className="whitespace-nowrap">
                           {formatDate(u.createdAt)}
                         </TableCell>
-                        <TableCell>
-                          <div className="flex justify-end gap-0.5">
-                            <IconAction
-                              label={`Editar ${u.name}`}
-                              icon={Pencil}
-                              testId="edit-user"
-                              onClick={() => setEditing(u)}
-                            />
-                            <IconAction
-                              label={`Redefinir senha de ${u.name}`}
-                              icon={KeyRound}
-                              testId="reset-password"
-                              onClick={() => setResetting(u)}
-                            />
-                            <IconAction
-                              label={`${u.isActive ? 'Desativar' : 'Reativar'} ${u.name}`}
-                              icon={u.isActive ? PowerOff : Power}
-                              testId="toggle-active"
-                              disabledReason={
-                                isSelf && u.isActive
-                                  ? 'Você não pode desativar a si mesmo'
-                                  : undefined
-                              }
-                              onClick={() => setToggling(u)}
-                            />
-                          </div>
-                        </TableCell>
+                        {isAdmin ? (
+                          <TableCell>
+                            <div className="flex justify-end gap-0.5">
+                              <IconAction
+                                label={`Editar ${u.name}`}
+                                icon={Pencil}
+                                testId="edit-user"
+                                onClick={() => setEditing(u)}
+                              />
+                              <IconAction
+                                label={`Redefinir senha de ${u.name}`}
+                                icon={KeyRound}
+                                testId="reset-password"
+                                onClick={() => setResetting(u)}
+                              />
+                              <IconAction
+                                label={`${u.isActive ? 'Desativar' : 'Reativar'} ${u.name}`}
+                                icon={u.isActive ? PowerOff : Power}
+                                testId="toggle-active"
+                                disabledReason={
+                                  isSelf && u.isActive
+                                    ? 'Você não pode desativar a si mesmo'
+                                    : undefined
+                                }
+                                onClick={() => setToggling(u)}
+                              />
+                            </div>
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     );
                   })}
@@ -260,6 +269,45 @@ function UsersContent() {
           </CardContent>
         </Card>
       )}
+
+      {invitations.data && invitations.data.length > 0 ? (
+        <Card>
+          <CardContent className="space-y-2 px-4">
+            <h2 className="text-sm font-semibold">Convites pendentes</h2>
+            <ul className="space-y-1 text-sm">
+              {invitations.data.map((invite) => (
+                <li key={invite.id} className="flex flex-wrap justify-between gap-2">
+                  <span>{invite.email}</span>
+                  <span className="text-muted-foreground">
+                    {invite.joinOrganization
+                      ? `entra em ${invite.organization?.name ?? 'sua organização'}`
+                      : 'cria a própria organização'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {isAdmin && organizations.data ? (
+        <Card>
+          <CardContent className="space-y-2 px-4">
+            <h2 className="text-sm font-semibold">Organizações</h2>
+            <ul className="space-y-1 text-sm" data-testid="organizations">
+              {organizations.data.map((org) => (
+                <li key={org.id} className="flex flex-wrap justify-between gap-2">
+                  <span>{org.name}</span>
+                  <span className="text-muted-foreground">
+                    {org.usersCount} {org.usersCount === 1 ? 'usuário' : 'usuários'} ·{' '}
+                    {org.projectsCount} {org.projectsCount === 1 ? 'projeto' : 'projetos'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <NewUserDialog open={newOpen} onOpenChange={setNewOpen} />
       <EditUserDialog user={editing} meId={me?.id} onClose={() => setEditing(null)} />

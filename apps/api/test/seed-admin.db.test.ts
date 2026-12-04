@@ -15,16 +15,21 @@ const repo = {
   findByEmail: (email: string) =>
     prisma.user.findUnique({ where: { email }, select: { id: true } }),
   createAdmin: async (data: { name: string; email: string; passwordHash: string }) => {
-    await prisma.user.create({ data: { ...data, role: 'ADMIN' } });
+    const org = await prisma.organization.create({
+      data: { name: 'VitalsPulse', slug: `seed-${Date.now().toString(36)}` },
+    });
+    await prisma.user.create({ data: { ...data, role: 'ADMIN', organizationId: org.id } });
   },
 };
 
 describe('seed admin against the real database', () => {
   beforeEach(async () => {
     await prisma.user.deleteMany();
+    await prisma.organization.deleteMany();
   });
   afterAll(async () => {
     await prisma.user.deleteMany();
+    await prisma.organization.deleteMany();
     await prisma.$disconnect();
   });
 

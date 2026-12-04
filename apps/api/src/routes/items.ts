@@ -19,10 +19,12 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { PagespeedRun } from '../generated/prisma/client.js';
+import { findProjectForUser, isPlatformAdmin } from '../lib/access.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { assertPublicHttpUrl, type LookupFn } from '../lib/ssrf.js';
 import { parseWith } from '../lib/validate.js';
+import type { AuthUser } from '../plugins/auth.js';
 import type { Runner } from '../services/pagespeed/runner.js';
 import { withLatestRuns } from '../services/items.js';
 import { resolveRange } from '../services/metrics.js';
@@ -108,15 +110,19 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
   // Any authenticated user (ADMIN and MEMBER) may manage items (spec §3.4).
   const auth = { preHandler: [app.requireAuth] };
 
-  const loadItem = async (id: string) => {
-    const item = await prisma.monitoredItem.findUnique({ where: { id } });
+  const loadItem = async (id: string, user: AuthUser) => {
+    const item = await prisma.monitoredItem.findFirst({
+      where: {
+        id,
+        ...(isPlatformAdmin(user) ? {} : { project: { organizationId: user.organizationId } }),
+      },
+    });
     if (!item) throw new HttpError(404, NOT_FOUND);
     return item;
   };
 
   app.get<{ Params: { slug: string } }>('/api/projects/:slug/items', auth, async (request) => {
-    const project = await prisma.project.findUnique({ where: { slug: request.params.slug } });
-    if (!project) throw new HttpError(404, 'Projeto não encontrado');
+    const project = await findProjectForUser(request.user, { slug: request.params.slug });
     const items = await prisma.monitoredItem.findMany({
       where: { projectId: project.id },
       orderBy: { createdAt: 'asc' },
@@ -129,8 +135,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
     auth,
     async (request, reply) => {
       const input = parseWith(createItemSchema, request.body);
-      const project = await prisma.project.findUnique({ where: { slug: request.params.slug } });
-      if (!project) throw new HttpError(404, 'Projeto não encontrado');
+      const project = await findProjectForUser(request.user, { slug: request.params.slug });
       checkSchedule(input.cronExpression, input.timezone);
       await assertPublicHttpUrl(input.url, { lookup });
 
@@ -157,7 +162,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
 
   app.patch<{ Params: { id: string } }>('/api/items/:id', auth, async (request) => {
     const patch = parseWith(updateItemSchema, request.body);
-    const current = await loadItem(request.params.id);
+    const current = await loadItem(request.params.id, request.user);
 
     const cronExpression = patch.cronExpression ?? current.cronExpression;
     const timezone = patch.timezone ?? current.timezone;
@@ -180,7 +185,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
   });
 
   app.delete<{ Params: { id: string } }>('/api/items/:id', auth, async (request, reply) => {
-    const item = await loadItem(request.params.id);
+    const item = await loadItem(request.params.id, request.user);
     await prisma.monitoredItem.deleteMany({ where: { id: item.id } });
     syncScheduler((sc) => sc.remove(item.id));
     return reply.code(204).send();
@@ -190,6 +195,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
   // background and the web polls the item (lastStatus RUNNING -> SUCCESS/ERROR).
   app.post<{ Params: { id: string } }>('/api/items/:id/run', auth, async (request, reply) => {
     const itemId = request.params.id;
+    await loadItem(itemId, request.user);
     // 404/400/409 surface here; once begin resolves the lock is held and lastStatus is RUNNING.
     const { done } = await runner.begin(itemId, { trigger: 'MANUAL', userId: request.user.id });
     done.catch((err: unknown) => {
@@ -199,7 +205,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
   });
 
   app.get<{ Params: { id: string } }>('/api/items/:id/runs', auth, async (request) => {
-    const item = await loadItem(request.params.id);
+    const item = await loadItem(request.params.id, request.user);
     const q = parseWith(runsQuerySchema, request.query);
     const range = await resolveRange(q.period, q.startDate, q.endDate);
     const runs = await prisma.pagespeedRun.findMany({

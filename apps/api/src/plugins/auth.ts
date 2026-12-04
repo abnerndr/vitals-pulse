@@ -15,6 +15,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: Role;
+  organizationId: string;
 }
 
 declare module '@fastify/jwt' {
@@ -77,10 +78,23 @@ export const authPlugin = fp<{ env: Env }>(async (app: FastifyInstance, { env })
     }
     const user = await prisma.user.findUnique({
       where: { id: sub },
-      select: { id: true, name: true, email: true, role: true, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        organizationId: true,
+      },
     });
     if (!user || !user.isActive) throw unauthenticated();
-    request.user = { id: user.id, name: user.name, email: user.email, role: user.role };
+    request.user = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId,
+    };
   });
 });
 

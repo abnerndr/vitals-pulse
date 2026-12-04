@@ -43,7 +43,13 @@ export async function getDayBounds(days: number): Promise<DayBounds> {
  */
 export type DayRow = { d: string; total: number; ok: number; errors: number; limited: number };
 
-export async function runsPerDay(startDate: string): Promise<DayRow[]> {
+function orgRuns(organizationId?: string) {
+  return organizationId
+    ? Prisma.sql`AND "projectId" IN (SELECT id FROM projects WHERE "organizationId" = ${organizationId})`
+    : Prisma.empty;
+}
+
+export async function runsPerDay(startDate: string, organizationId?: string): Promise<DayRow[]> {
   return prisma.$queryRaw<DayRow[]>(Prisma.sql`
     SELECT to_char((("executedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text)::date, 'YYYY-MM-DD') AS d,
            count(*)::int AS total,
@@ -53,13 +59,18 @@ export async function runsPerDay(startDate: string): Promise<DayRow[]> {
     FROM pagespeed_runs
     WHERE "executedAt" >= (${startDate}::date - 1)::timestamp
       AND (("executedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text)::date >= ${startDate}::date
+      ${orgRuns(organizationId)}
     GROUP BY 1`);
 }
 
 export async function logsPerDay(
   source: 'PAGESPEED_API' | 'MCP_TOOL',
   startDate: string,
+  organizationId?: string,
 ): Promise<DayRow[]> {
+  const org = organizationId
+    ? Prisma.sql`AND "projectId" IN (SELECT id FROM projects WHERE "organizationId" = ${organizationId})`
+    : Prisma.empty;
   return prisma.$queryRaw<DayRow[]>(Prisma.sql`
     SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text)::date, 'YYYY-MM-DD') AS d,
            count(*)::int AS total,
@@ -70,6 +81,7 @@ export async function logsPerDay(
     WHERE source = ${source}::"UsageSource"
       AND "createdAt" >= (${startDate}::date - 1)::timestamp
       AND (("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${STATS_TIMEZONE}::text)::date >= ${startDate}::date
+      ${org}
     GROUP BY 1`);
 }
 

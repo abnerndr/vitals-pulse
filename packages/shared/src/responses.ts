@@ -12,12 +12,20 @@ import {
 const dateTime = z.string(); // ISO string over the wire
 const score = z.number().int().min(0).max(100).nullable();
 
+export const organizationSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  slug: z.string(),
+});
+export type OrganizationResponse = z.infer<typeof organizationSchema>;
+
 export const userResponseSchema = z.object({
   id: idSchema,
   name: z.string(),
   email: z.string(),
   role: roleSchema,
   isActive: z.boolean(),
+  organization: organizationSchema,
   lastLoginAt: dateTime.nullable(),
   createdAt: dateTime,
   updatedAt: dateTime,

@@ -10,9 +10,14 @@ export const dashboardRoutes: FastifyPluginAsync = async (app) => {
     const { days } = parseWith(statsQuerySchema, request.query);
     const b = await getDayBounds(days);
     const isAdmin = request.user.role === 'ADMIN';
+    const organizationId = isAdmin ? undefined : request.user.organizationId;
+    const inOrg = organizationId ? { organizationId } : {};
+    const inProject = organizationId ? { project: { organizationId } } : {};
     const inWindow = { gte: b.windowStart };
     const log = (source: 'PAGESPEED_API' | 'MCP_TOOL', since: Date) =>
-      prisma.usageLog.count({ where: { source, createdAt: { gte: since } } });
+      prisma.usageLog.count({
+        where: { source, createdAt: { gte: since }, ...inProject },
+      });
 
     const [
       projectsCount,
@@ -30,18 +35,21 @@ export const dashboardRoutes: FastifyPluginAsync = async (app) => {
       avg,
       activeUsers,
     ] = await Promise.all([
-      prisma.project.count(),
-      prisma.monitoredItem.count(),
-      prisma.monitoredItem.count({ where: { isActive: true } }),
-      prisma.pagespeedRun.count({ where: { status: 'SUCCESS', executedAt: inWindow } }),
-      prisma.pagespeedRun.count({ where: { status: 'ERROR', executedAt: inWindow } }),
+      prisma.project.count({ where: inOrg }),
+      prisma.monitoredItem.count({ where: inProject }),
+      prisma.monitoredItem.count({ where: { isActive: true, ...inProject } }),
+      prisma.pagespeedRun.count({
+        where: { status: 'SUCCESS', executedAt: inWindow, ...inProject },
+      }),
+      prisma.pagespeedRun.count({ where: { status: 'ERROR', executedAt: inWindow, ...inProject } }),
       log('PAGESPEED_API', b.todayStart),
       log('PAGESPEED_API', b.monthStart),
       log('MCP_TOOL', b.todayStart),
       log('MCP_TOOL', b.monthStart),
-      runsPerDay(b.dates[0]!),
-      logsPerDay('MCP_TOOL', b.dates[0]!),
+      runsPerDay(b.dates[0]!, organizationId),
+      logsPerDay('MCP_TOOL', b.dates[0]!, organizationId),
       prisma.project.findMany({
+        where: inOrg,
         orderBy: { name: 'asc' },
         select: { id: true, slug: true, name: true, _count: { select: { items: true } } },
       }),

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { findProjectForUser } from '../lib/access.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { parseWith } from '../lib/validate.js';
@@ -29,8 +30,7 @@ export const reportRoutes: FastifyPluginAsync = async (app) => {
   app.get('/api/projects/:slug/report', auth, async (request, reply) => {
     const { range } = parseWith(querySchema, request.query);
     const slug = (request.params as { slug: string }).slug;
-    const project = await prisma.project.findUnique({ where: { slug } });
-    if (!project) throw new HttpError(404, 'Projeto não encontrado');
+    const project = await findProjectForUser(request.user, { slug });
     const report = await loadMetricsReport({
       projectId: project.id,
       projectName: project.name,
@@ -45,9 +45,10 @@ export const reportRoutes: FastifyPluginAsync = async (app) => {
     const id = (request.params as { id: string }).id;
     const item = await prisma.monitoredItem.findUnique({
       where: { id },
-      include: { project: { select: { id: true, name: true, slug: true } } },
+      include: { project: { select: { id: true, name: true, slug: true, organizationId: true } } },
     });
     if (!item) throw new HttpError(404, 'Item não encontrado');
+    await findProjectForUser(request.user, { id: item.project.id });
     const report = await loadMetricsReport({
       projectId: item.project.id,
       projectName: item.project.name,

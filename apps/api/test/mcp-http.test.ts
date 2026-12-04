@@ -59,10 +59,22 @@ beforeEach(async () => {
   await resetAll();
   const user = await createUser({ role: 'ADMIN' });
   const project = await prisma.project.create({
-    data: { name: 'Loja Virtual', slug: 'loja-virtual', createdById: user.id },
+    data: {
+      name: 'Loja Virtual',
+      slug: 'loja-virtual',
+      createdById: user.id,
+      organizationId: user.organizationId,
+    },
   });
   projectId = project.id;
-  await prisma.project.create({ data: { name: 'Outro', slug: 'outro', createdById: user.id } });
+  await prisma.project.create({
+    data: {
+      name: 'Outro',
+      slug: 'outro',
+      createdById: user.id,
+      organizationId: user.organizationId,
+    },
+  });
   const item = await prisma.monitoredItem.create({
     data: {
       projectId,

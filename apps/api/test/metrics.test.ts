@@ -49,7 +49,7 @@ describe('GET /api/projects/:slug/metrics', () => {
     const user = await createUser({ email: 'm@example.com' });
     cookie = await loginCookie(app, 'm@example.com');
     const project = await prisma.project.create({
-      data: { name: 'P', slug: 'proj', createdById: user.id },
+      data: { name: 'P', slug: 'proj', createdById: user.id, organizationId: user.organizationId },
     });
     projectId = project.id;
     const mk = (label: string, url: string) =>
@@ -101,8 +101,14 @@ describe('GET /api/projects/:slug/metrics', () => {
     expect((await get('?period=custom')).statusCode).toBe(400);
     expect((await get('?itemId=unknown')).statusCode).toBe(400);
     // item of another project
+    const owner = await prisma.user.findFirstOrThrow();
     const other = await prisma.project.create({
-      data: { name: 'O', slug: 'other', createdById: (await prisma.user.findFirstOrThrow()).id },
+      data: {
+        name: 'O',
+        slug: 'other',
+        createdById: owner.id,
+        organizationId: owner.organizationId,
+      },
     });
     const foreign = await prisma.monitoredItem.create({
       data: {

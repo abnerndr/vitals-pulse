@@ -32,13 +32,19 @@ describe('tokens API', () => {
   });
   beforeEach(async () => {
     await resetAll();
-    adminId = (await createUser({ email: 'admin@example.com', role: 'ADMIN' })).id;
+    const admin = await createUser({ email: 'admin@example.com', role: 'ADMIN' });
+    adminId = admin.id;
     await createUser({ email: 'member@example.com', role: 'MEMBER' });
     adminCookie = await loginCookie(app, 'admin@example.com');
     memberCookie = await loginCookie(app, 'member@example.com');
     projectId = (
       await prisma.project.create({
-        data: { name: 'Loja', slug: 'loja', createdById: adminId },
+        data: {
+          name: 'Loja',
+          slug: 'loja',
+          createdById: adminId,
+          organizationId: admin.organizationId,
+        },
       })
     ).id;
   });
@@ -117,8 +123,14 @@ describe('tokens API', () => {
 
   it('GET filters by projectId', async () => {
     await create();
+    const owner = await prisma.user.findUniqueOrThrow({ where: { id: adminId } });
     const other = await prisma.project.create({
-      data: { name: 'Outro', slug: 'outro', createdById: adminId },
+      data: {
+        name: 'Outro',
+        slug: 'outro',
+        createdById: adminId,
+        organizationId: owner.organizationId,
+      },
     });
     expect(
       (await call('GET', `/api/tokens?projectId=${other.id}`, adminCookie)).json().tokens,

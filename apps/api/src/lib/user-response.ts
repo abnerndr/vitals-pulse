@@ -10,6 +10,7 @@ export const userSelect = {
   lastLoginAt: true,
   createdAt: true,
   updatedAt: true,
+  organization: { select: { id: true, name: true, slug: true } },
 } as const;
 
 interface UserRow {
@@ -18,6 +19,7 @@ interface UserRow {
   email: string;
   role: 'ADMIN' | 'MEMBER';
   isActive: boolean;
+  organization: { id: string; name: string; slug: string };
   lastLoginAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -30,6 +32,7 @@ export function toUserResponse(u: UserRow): UserResponse {
     email: u.email,
     role: u.role,
     isActive: u.isActive,
+    organization: u.organization,
     lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),
     updatedAt: u.updatedAt.toISOString(),

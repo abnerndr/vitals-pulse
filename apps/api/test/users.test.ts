@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
 import { PASSWORD, createUser, loginCookie, makeApp, resetUsers } from './support/helpers.js';
 
-describe('users CRUD (ADMIN only)', () => {
+describe('users, organizations and invitations', () => {
   let app: FastifyInstance;
   let adminCookie: string;
   let adminId: string;
@@ -38,18 +38,29 @@ describe('users CRUD (ADMIN only)', () => {
     expect((await call('PATCH', '/api/users/x', undefined, { name: 'Zed' })).statusCode).toBe(401);
   });
 
-  it('403 for MEMBER on every users route', async () => {
-    expect((await call('GET', '/api/users', memberCookie)).statusCode).toBe(403);
+  it('MEMBER adds a user to their own organization and cannot edit accounts', async () => {
+    const mine = (await call('GET', '/api/users', memberCookie)).json().users;
+    expect(mine).toHaveLength(2);
     const create = await call('POST', '/api/users', memberCookie, {
       name: 'New',
       email: 'new@example.com',
       password: PASSWORD,
     });
-    expect(create.statusCode).toBe(403);
+    expect(create.statusCode).toBe(201);
+    expect(create.json().user.organization.id).toBe(mine[0].organization.id);
+    expect(
+      (
+        await call('POST', '/api/users', memberCookie, {
+          name: 'Admin Ilegal',
+          email: 'root@example.com',
+          password: PASSWORD,
+          role: 'ADMIN',
+        })
+      ).statusCode,
+    ).toBe(403);
     expect(
       (await call('PATCH', `/api/users/${adminId}`, memberCookie, { name: 'Zed' })).statusCode,
     ).toBe(403);
-    expect(await prisma.user.count({ where: { email: 'new@example.com' } })).toBe(0);
   });
 
   it('ADMIN lists users without passwordHash', async () => {
@@ -140,5 +151,69 @@ describe('users CRUD (ADMIN only)', () => {
     });
     expect(clash.statusCode).toBe(409);
     expect((await call('PATCH', `/api/users/${member.id}`, adminCookie, {})).statusCode).toBe(400);
+  });
+
+  it('invite joins the caller organization or lets the person create their own', async () => {
+    const joined = await call('POST', '/api/invitations', memberCookie, {
+      email: 'join@example.com',
+      joinOrganization: true,
+    });
+    expect(joined.statusCode).toBe(201);
+    expect(joined.json().invitation.joinOrganization).toBe(true);
+    const preview = await call(
+      'GET',
+      `/api/invitations/preview?token=${encodeURIComponent(joined.json().token)}`,
+    );
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json().email).toBe('join@example.com');
+    expect(preview.json().organizationName).toBeTruthy();
+
+    const accepted = await app.inject({
+      method: 'POST',
+      url: '/api/invitations/accept',
+      payload: { token: joined.json().token, name: 'Joana', password: PASSWORD },
+    });
+    expect(accepted.statusCode).toBe(201);
+    expect(accepted.json().user.organization.id).toBe(joined.json().invitation.organization.id);
+
+    const open = await call('POST', '/api/invitations', memberCookie, {
+      email: 'own@example.com',
+      joinOrganization: false,
+    });
+    expect(open.statusCode).toBe(201);
+    expect(open.json().invitation.organization).toBeNull();
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/invitations/accept',
+          payload: { token: open.json().token, name: 'Otavio', password: PASSWORD },
+        })
+      ).statusCode,
+    ).toBe(400);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/invitations/accept',
+      payload: {
+        token: open.json().token,
+        name: 'Otavio',
+        password: PASSWORD,
+        organizationName: 'Otavio LTDA',
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().user).toMatchObject({
+      role: 'MEMBER',
+      organization: { name: 'Otavio LTDA' },
+    });
+
+    expect((await call('GET', '/api/organizations', memberCookie)).statusCode).toBe(403);
+    const orgs = await call('GET', '/api/organizations', adminCookie);
+    expect(orgs.statusCode).toBe(200);
+    expect(orgs.json().organizations.map((o: { name: string }) => o.name)).toContain('Otavio LTDA');
+
+    const outsiderCookie = await loginCookie(app, 'own@example.com');
+    expect((await call('GET', '/api/users', outsiderCookie)).json().users).toHaveLength(1);
+    expect((await call('GET', '/api/users', adminCookie)).json().users.length).toBeGreaterThan(1);
   });
 });

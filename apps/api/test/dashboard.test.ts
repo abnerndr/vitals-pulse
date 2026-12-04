@@ -19,13 +19,19 @@ describe('dashboard/global and usage', () => {
   });
   beforeEach(async () => {
     await resetAll();
-    adminId = (await createUser({ email: 'admin@example.com', role: 'ADMIN' })).id;
+    const admin = await createUser({ email: 'admin@example.com', role: 'ADMIN' });
+    adminId = admin.id;
     await createUser({ email: 'member@example.com', role: 'MEMBER' });
     await createUser({ email: 'off@example.com', isActive: false });
     adminCookie = await loginCookie(app, 'admin@example.com');
     memberCookie = await loginCookie(app, 'member@example.com');
     const project = await prisma.project.create({
-      data: { name: 'Site', slug: 'site', createdById: adminId },
+      data: {
+        name: 'Site',
+        slug: 'site',
+        createdById: adminId,
+        organizationId: admin.organizationId,
+      },
     });
     projectId = project.id;
     const item = await prisma.monitoredItem.create({

@@ -16,7 +16,15 @@ async function main(): Promise<void> {
           (await prisma.user.count({ where: { role: 'ADMIN', isActive: true } })) > 0,
         findByEmail: (email) => prisma.user.findUnique({ where: { email }, select: { id: true } }),
         createAdmin: async (data) => {
-          await prisma.user.create({ data: { ...data, role: 'ADMIN' } });
+          const org = await prisma.organization.create({
+            data: {
+              name: 'VitalsPulse',
+              slug: `vitalspulse-${Date.now().toString(36)}`,
+            },
+          });
+          await prisma.user.create({
+            data: { ...data, role: 'ADMIN', organizationId: org.id },
+          });
         },
       },
       () => parseSeedEnv(process.env),

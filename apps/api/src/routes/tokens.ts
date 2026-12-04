@@ -1,6 +1,7 @@
 import { createTokenSchema, idSchema, type TokenResponse } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Prisma } from '../generated/prisma/client.js';
+import { isPlatformAdmin } from '../lib/access.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { generateToken, hashToken, TOKEN_PREFIX_LENGTH, tokenStatus } from '../lib/tokens.js';
@@ -50,7 +51,12 @@ export const tokenRoutes: FastifyPluginAsync = async (app) => {
         ? undefined
         : parseWith(idSchema, request.query.projectId);
     const tokens = await prisma.secretToken.findMany({
-      where: projectId ? { projectId } : {},
+      where: {
+        ...(projectId ? { projectId } : {}),
+        ...(isPlatformAdmin(request.user)
+          ? {}
+          : { project: { organizationId: request.user.organizationId } }),
+      },
       select,
       orderBy: { createdAt: 'desc' },
     });

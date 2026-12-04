@@ -11,7 +11,9 @@ import { authPlugin } from './plugins/auth.js';
 import { authRoutes } from './routes/auth.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
+import { invitationRoutes } from './routes/invitations.js';
 import { itemRoutes } from './routes/items.js';
+import { organizationRoutes } from './routes/organizations.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { projectRoutes } from './routes/projects.js';
@@ -112,6 +114,8 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(healthRoutes);
   await app.register(authRoutes, { loginRateLimitMax: opts.loginRateLimitMax ?? 10 });
   await app.register(userRoutes);
+  await app.register(invitationRoutes);
+  await app.register(organizationRoutes);
   await app.register(projectRoutes, { scheduler: opts.scheduler });
   await app.register(dashboardRoutes);
   await app.register(usageRoutes);

@@ -6,6 +6,7 @@ import {
   updateProjectSchema,
 } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
+import { findProjectForUser, organizationWhere } from '../lib/access.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { lastPerformanceByProject } from '../lib/stats.js';
@@ -79,9 +80,10 @@ export const projectRoutes: FastifyPluginAsync<{ scheduler?: CronScheduler | und
   // Any authenticated user (ADMIN and MEMBER) may manage projects (spec §3.4).
   const auth = { preHandler: [app.requireAuth] };
 
-  app.get('/api/projects', auth, async () => {
+  app.get('/api/projects', auth, async (request) => {
+    const where = organizationWhere(request.user);
     const [projects, avg] = await Promise.all([
-      prisma.project.findMany({ orderBy: { name: 'asc' }, include }),
+      prisma.project.findMany({ where, orderBy: { name: 'asc' }, include }),
       lastPerformanceByProject(),
     ]);
     return {
@@ -107,6 +109,7 @@ export const projectRoutes: FastifyPluginAsync<{ scheduler?: CronScheduler | und
             name,
             slug: await uniqueSlug(name),
             description: description || null,
+            organizationId: request.user.organizationId,
             createdById: request.user.id,
           },
           include,
@@ -120,11 +123,8 @@ export const projectRoutes: FastifyPluginAsync<{ scheduler?: CronScheduler | und
   });
 
   app.get<{ Params: { slug: string } }>('/api/projects/:slug', auth, async (request) => {
-    const project = await prisma.project.findUnique({
-      where: { slug: request.params.slug },
-      include,
-    });
-    if (!project) throw new HttpError(404, NOT_FOUND);
+    const found = await findProjectForUser(request.user, { slug: request.params.slug });
+    const project = await prisma.project.findUniqueOrThrow({ where: { id: found.id }, include });
     return { project: toDetail(project, await lastPerformanceByProject(project.id)) };
   });
 
@@ -136,9 +136,10 @@ export const projectRoutes: FastifyPluginAsync<{ scheduler?: CronScheduler | und
       parsed.description === undefined
         ? parsed
         : { ...parsed, description: parsed.description || null };
+    const existing = await findProjectForUser(request.user, { slug: request.params.slug });
     try {
       const project = await prisma.project.update({
-        where: { slug: request.params.slug },
+        where: { id: existing.id },
         data,
         include,
       });
@@ -152,14 +153,15 @@ export const projectRoutes: FastifyPluginAsync<{ scheduler?: CronScheduler | und
   // Items, runs and tokens go away via ON DELETE CASCADE; usage_logs keep rows (SET NULL).
   app.delete<{ Params: { slug: string } }>('/api/projects/:slug', auth, async (request, reply) => {
     // Items cascade with the project: drop their cron jobs too (ids must be read before the delete).
+    const existing = await findProjectForUser(request.user, { slug: request.params.slug });
     const itemIds = (
       await prisma.monitoredItem.findMany({
-        where: { project: { slug: request.params.slug } },
+        where: { projectId: existing.id },
         select: { id: true },
       })
     ).map((i) => i.id);
     try {
-      await prisma.project.delete({ where: { slug: request.params.slug } });
+      await prisma.project.delete({ where: { id: existing.id } });
     } catch (err) {
       if (isCode(err, 'P2025')) throw new HttpError(404, NOT_FOUND);
       throw err;

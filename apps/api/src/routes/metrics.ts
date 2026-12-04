@@ -1,5 +1,6 @@
 import { metricsQuerySchema } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
+import { findProjectForUser } from '../lib/access.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { parseWith } from '../lib/validate.js';
@@ -11,8 +12,7 @@ export const metricsRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [app.requireAuth] },
     async (request) => {
       const q = parseWith(metricsQuerySchema, request.query);
-      const project = await prisma.project.findUnique({ where: { slug: request.params.slug } });
-      if (!project) throw new HttpError(404, 'Projeto não encontrado');
+      const project = await findProjectForUser(request.user, { slug: request.params.slug });
       if (q.itemId) {
         const item = await prisma.monitoredItem.findFirst({
           where: { id: q.itemId, projectId: project.id },

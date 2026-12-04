@@ -28,7 +28,9 @@ import {
 import { useOpenSession, useRetained } from '@/hooks/use-dialog-state';
 import { issueFieldName, normalizeError } from '@/lib/api';
 import { generateStrongPassword } from '@/lib/password';
-import { useCreateUser, useUpdateUser } from '@/lib/queries/users';
+import { useMe } from '@/lib/queries/auth';
+import { useCreateInvitation, useCreateUser, useUpdateUser } from '@/lib/queries/users';
+import { Switch } from '@/components/ui/switch';
 
 /** The shared schemas speak English: forms show these pt-BR messages per field instead. */
 const FIELD_MESSAGES = {
@@ -167,11 +169,36 @@ export function NewUserDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const create = useCreateUser();
+  const invite = useCreateInvitation();
   const session = useOpenSession(open);
+  const [mode, setMode] = useState<'account' | 'invite'>('account');
+  const busy = create.isPending || invite.isPending;
   return (
-    <Dialog open={open} onOpenChange={(o) => !(create.isPending && !o) && onOpenChange(o)}>
+    <Dialog open={open} onOpenChange={(o) => !(busy && !o) && onOpenChange(o)}>
       <DialogContent className="sm:max-w-md" data-testid="new-user-dialog">
-        <NewUserForm key={session} create={create} onClose={() => onOpenChange(false)} />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === 'account' ? 'default' : 'outline'}
+            onClick={() => setMode('account')}
+          >
+            Na minha organização
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === 'invite' ? 'default' : 'outline'}
+            onClick={() => setMode('invite')}
+          >
+            Enviar convite
+          </Button>
+        </div>
+        {mode === 'account' ? (
+          <NewUserForm key={session} create={create} onClose={() => onOpenChange(false)} />
+        ) : (
+          <InviteUserForm key={session} create={invite} onClose={() => onOpenChange(false)} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -184,6 +211,7 @@ function NewUserForm({
   create: ReturnType<typeof useCreateUser>;
   onClose: () => void;
 }) {
+  const { data: me } = useMe();
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -223,7 +251,7 @@ function NewUserForm({
       <DialogHeader>
         <DialogTitle>Novo usuário</DialogTitle>
         <DialogDescription>
-          Defina uma senha inicial e repasse ao usuário por um canal seguro.
+          A conta já entra na sua organização. Repasse a senha inicial por um canal seguro.
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4" noValidate>
@@ -269,19 +297,21 @@ function NewUserForm({
           />
           <FieldError id="user-password-error" text={msg('password')} />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="user-role">Papel</Label>
-          <Controller
-            control={control}
-            name="role"
-            render={({ field }) => (
-              <RoleSelect id="user-role" value={field.value} onChange={field.onChange} />
-            )}
-          />
-          <p className="text-muted-foreground text-xs">
-            Administradores gerenciam usuários, tokens e consumo. Membros usam projetos e URLs.
-          </p>
-        </div>
+        {me?.role === 'ADMIN' ? (
+          <div className="grid gap-2">
+            <Label htmlFor="user-role">Papel</Label>
+            <Controller
+              control={control}
+              name="role"
+              render={({ field }) => (
+                <RoleSelect id="user-role" value={field.value} onChange={field.onChange} />
+              )}
+            />
+            <p className="text-muted-foreground text-xs">
+              Administradores da plataforma veem todas as organizações. Membros ficam na sua.
+            </p>
+          </div>
+        ) : null}
         {formError ? (
           <p role="alert" className="text-destructive text-sm">
             {formError}
@@ -297,6 +327,94 @@ function NewUserForm({
           </Button>
         </DialogFooter>
       </form>
+    </>
+  );
+}
+
+function InviteUserForm({
+  create,
+  onClose,
+}: {
+  create: ReturnType<typeof useCreateInvitation>;
+  onClose: () => void;
+}) {
+  const [email, setEmail] = useState('');
+  const [joinOrganization, setJoinOrganization] = useState(true);
+  const [link, setLink] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    create.mutate(
+      { email, joinOrganization },
+      {
+        onSuccess: ({ token }) => {
+          setLink(`${window.location.origin}/convite?token=${encodeURIComponent(token)}`);
+        },
+        onError: (error) => setFormError(normalizeError(error).message),
+      },
+    );
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Enviar convite</DialogTitle>
+        <DialogDescription>
+          {joinOrganization
+            ? 'Quem aceitar entra na sua organização.'
+            : 'Quem aceitar cria a própria organização e pode convidar pessoas por lá.'}
+        </DialogDescription>
+      </DialogHeader>
+      {link ? (
+        <div className="grid gap-3">
+          <p className="text-sm">Envie este link. Ele vale por 7 dias e só aparece agora.</p>
+          <Input readOnly value={link} aria-label="Link do convite" data-testid="invite-link" />
+          <div className="flex justify-end gap-2">
+            <CopyButton value={link} />
+            <Button type="button" onClick={onClose}>
+              Concluir
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="grid gap-4" noValidate>
+          <div className="grid gap-2">
+            <Label htmlFor="invite-email">E-mail</Label>
+            <Input
+              id="invite-email"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="maria@empresa.com"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="invite-join">Incluir na minha organização</Label>
+            <Switch
+              id="invite-join"
+              checked={joinOrganization}
+              onCheckedChange={setJoinOrganization}
+            />
+          </div>
+          {formError ? (
+            <p role="alert" className="text-destructive text-sm">
+              {formError}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={create.isPending || email.trim() === ''}>
+              {create.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              Gerar convite
+            </Button>
+          </DialogFooter>
+        </form>
+      )}
     </>
   );
 }

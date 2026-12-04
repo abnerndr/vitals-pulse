@@ -56,7 +56,7 @@ describe('items API', () => {
     const user = await createUser({ email: 'm@example.com', role: 'MEMBER' });
     cookie = await loginCookie(app, 'm@example.com');
     slug = (
-      await prisma.project.create({ data: { name: 'P', slug: 'proj', createdById: user.id } })
+      await prisma.project.create({ data: { name: 'P', slug: 'proj', createdById: user.id, organizationId: user.organizationId } })
     ).slug;
   });
   afterEach(() => {
@@ -458,7 +458,7 @@ describe('sweepStaleRunning', () => {
   it('turns RUNNING items into ERROR and leaves others', async () => {
     const user = await createUser();
     const project = await prisma.project.create({
-      data: { name: 'P', slug: 'sw', createdById: user.id },
+      data: { name: 'P', slug: 'sw', createdById: user.id, organizationId: user.organizationId },
     });
     const mk = (lastStatus: 'RUNNING' | 'SUCCESS') =>
       prisma.monitoredItem.create({
