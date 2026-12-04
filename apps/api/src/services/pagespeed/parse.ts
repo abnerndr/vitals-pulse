@@ -10,6 +10,8 @@ interface Audit {
 
 export interface PsiApiResponse {
   lighthouseResult?: {
+    requestedUrl?: string;
+    finalUrl?: string;
     categories?: Record<string, { score?: number | null } | undefined>;
     audits?: Record<string, Audit | undefined>;
   };
@@ -42,10 +44,26 @@ export interface ParsedMetrics {
   inpMs: number | null;
   cruxOverallCategory: string | null;
   opportunitiesJson: Opportunity[];
+  /** Page PageSpeed loaded after redirects, else the URL it was asked to open. */
+  analyzedUrl: string | null;
 }
 
 const MAX_OPPORTUNITIES = 10;
 const MAX_DESCRIPTION = 300;
+const MAX_URL = 2048;
+
+function httpUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_URL) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const roundOrNull = (v: unknown): number | null => {
@@ -115,5 +133,6 @@ export function parsePsiResponse(json: PsiApiResponse): ParsedMetrics {
     inpMs: roundOrNull(crux?.metrics?.INTERACTION_TO_NEXT_PAINT?.percentile),
     cruxOverallCategory: crux?.overall_category ?? null,
     opportunitiesJson: extractOpportunities(audits),
+    analyzedUrl: httpUrl(lh.finalUrl) ?? httpUrl(lh.requestedUrl),
   };
 }

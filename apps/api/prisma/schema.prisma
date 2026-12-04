@@ -125,6 +125,9 @@ model PagespeedRun {
   cruxOverallCategory String?
   opportunitiesJson   Json?
   durationMs          Int?
+  /// URL that PageSpeed actually loaded (finalUrl), or the URL sent when the run failed.
+  /// Null only on rows created before this column existed.
+  analyzedUrl         String?
   executedAt          DateTime    @default(now())
 
   item    MonitoredItem @relation(fields: [itemId], references: [id], onDelete: Cascade)

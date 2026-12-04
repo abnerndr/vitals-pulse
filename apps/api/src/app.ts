@@ -15,6 +15,7 @@ import { itemRoutes } from './routes/items.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { metricsRoutes } from './routes/metrics.js';
 import { projectRoutes } from './routes/projects.js';
+import { reportRoutes } from './routes/reports.js';
 import { tokenRoutes } from './routes/tokens.js';
 import { usageRoutes } from './routes/usage.js';
 import { userRoutes } from './routes/users.js';
@@ -120,6 +121,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     begin: (id, o) => getDefaultRunner().begin(id, o),
   };
   await app.register(itemRoutes, { runner, scheduler: opts.scheduler, lookup: opts.lookup });
+  await app.register(reportRoutes);
   await app.register(metricsRoutes);
   await app.register(tokenRoutes);
   await app.register(mcpRoutes, {

@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
+import { resolveReportWindow } from '../src/services/report.js';
 import { createPsiClient } from '../src/services/pagespeed/client.js';
 import { createRunner } from '../src/services/pagespeed/runner.js';
 import { createScheduler, sweepStaleRunning } from '../src/services/scheduler.js';
@@ -94,6 +95,8 @@ describe('items API', () => {
       ['DELETE', '/api/items/x'],
       ['POST', '/api/items/x/run'],
       ['GET', '/api/items/x/runs'],
+      ['GET', '/api/items/x/report?range=day'],
+      ['GET', `/api/projects/${slug}/report?range=last-month`],
       ['GET', '/api/cron/preview?expression=0%208%20*%20*%20*'],
     ] as const) {
       expect((await call(m, u, undefined, '')).statusCode).toBe(401);
@@ -345,6 +348,68 @@ describe('items API', () => {
       expect((await call('GET', `/api/items/${item.id}/runs?limit=1`)).json().runs).toHaveLength(1);
       expect((await call('GET', `/api/items/${item.id}/runs?limit=201`)).statusCode).toBe(400);
       expect((await call('GET', '/api/items/nope/runs')).statusCode).toBe(404);
+    });
+  });
+
+  describe('metrics report', () => {
+    it('downloads the day and the previous month as HTML, with the PageSpeed link', async () => {
+      const { item } = await create({ label: 'Home <x>' });
+      const today = await resolveReportWindow('day');
+      const lastMonth = await resolveReportWindow('last-month');
+      const mid = (start: Date, end: Date) => new Date((start.getTime() + end.getTime()) / 2);
+      const base = {
+        itemId: item.id,
+        projectId: item.projectId,
+        triggerType: 'MANUAL' as const,
+      };
+      await prisma.pagespeedRun.create({
+        data: {
+          ...base,
+          strategy: 'MOBILE',
+          status: 'SUCCESS',
+          analyzedUrl: 'https://example.com/hoje',
+          performanceScore: 80,
+          opportunitiesJson: [{ id: 'unused-javascript', title: 'JS <script>' }],
+          executedAt: mid(today.start, today.end),
+        },
+      });
+      await prisma.pagespeedRun.create({
+        data: {
+          ...base,
+          strategy: 'DESKTOP',
+          triggerType: 'CRON',
+          status: 'ERROR',
+          errorMessage: 'falhou',
+          analyzedUrl: 'https://example.com/mes',
+          executedAt: mid(lastMonth.start, lastMonth.end),
+        },
+      });
+
+      const day = await call('GET', `/api/items/${item.id}/report?range=day`);
+      expect(day.statusCode).toBe(200);
+      expect(String(day.headers['content-type'])).toContain('text/html');
+      expect(String(day.headers['content-disposition'])).toContain('dia.html');
+      expect(day.body).toContain('https://pagespeed.web.dev/analysis');
+      expect(day.body).toContain('example.com%2Fhoje');
+      expect(day.body).toContain('form_factor=mobile');
+      expect(day.body).not.toContain('example.com%2Fmes');
+      expect(day.body).toContain('JS &lt;script&gt;');
+      expect(day.body).toContain('Home &lt;x&gt;');
+      expect(day.body).not.toContain('<script>');
+
+      const month = await call('GET', `/api/projects/${slug}/report?range=last-month`);
+      expect(month.statusCode).toBe(200);
+      expect(String(month.headers['content-disposition'])).toContain('ultimo-mes.html');
+      expect(month.body).toContain('example.com%2Fmes');
+      expect(month.body).toContain('form_factor=desktop');
+      expect(month.body).not.toContain('example.com%2Fhoje');
+      expect(month.body).toContain('falhou');
+
+      expect((await call('GET', `/api/items/${item.id}/report`)).statusCode).toBe(400);
+      expect((await call('GET', '/api/items/nope/report?range=day')).statusCode).toBe(404);
+      expect((await call('GET', '/api/projects/nope/report?range=last-month')).statusCode).toBe(
+        404,
+      );
     });
   });
 

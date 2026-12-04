@@ -1,15 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, Lightbulb } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Lightbulb } from 'lucide-react';
 import {
   cwvStatus,
+  pagespeedReportUrl,
   tbtStatus,
   type CwvStatus,
   type ItemWithRuns,
   type MetricsStrategy,
   type RunResponse,
 } from '@vitalspulse/shared';
+import { ReportActions } from '@/components/report-actions';
 import { ScoreBadge } from '@/components/score-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -120,6 +122,10 @@ function HistoryBody({ item }: { item: ItemWithRuns }) {
           <span className="text-muted-foreground text-xs" aria-live="polite">
             {runs.isFetching ? 'Atualizando…' : `${list.length} execuções`}
           </span>
+          <ReportActions
+            dayUrl={`/api/items/${item.id}/report?range=day`}
+            lastMonthUrl={`/api/items/${item.id}/report?range=last-month`}
+          />
         </div>
 
         {runs.isPending ? (
@@ -141,8 +147,13 @@ function HistoryBody({ item }: { item: ItemWithRuns }) {
           </p>
         ) : (
           <>
-            <RunsTable runs={list} selectedId={selected?.id} onSelect={setSelectedId} />
-            {selected ? <RunDetail run={selected} /> : null}
+            <RunsTable
+              runs={list}
+              fallbackUrl={item.url}
+              selectedId={selected?.id}
+              onSelect={setSelectedId}
+            />
+            {selected ? <RunDetail run={selected} fallbackUrl={item.url} /> : null}
           </>
         )}
       </div>
@@ -168,12 +179,35 @@ function Metric({
   );
 }
 
+function pageSpeedHref(run: RunResponse, fallbackUrl: string): string | null {
+  return run.pagespeedUrl ?? pagespeedReportUrl(run.analyzedUrl ?? fallbackUrl, run.strategy);
+}
+
+function PageSpeedLink({ href }: { href: string | null }) {
+  if (!href) return <span className="text-muted-foreground">—</span>;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={href}
+      data-testid="pagespeed-link"
+      className="text-primary inline-flex max-w-64 items-center gap-1 text-xs underline-offset-2 hover:underline"
+    >
+      <span className="truncate">{href}</span>
+      <ExternalLink className="size-3 shrink-0" aria-hidden />
+    </a>
+  );
+}
+
 function RunsTable({
   runs,
+  fallbackUrl,
   selectedId,
   onSelect,
 }: {
   runs: RunResponse[];
+  fallbackUrl: string;
   selectedId: string | undefined;
   onSelect: (id: string) => void;
 }) {
@@ -197,6 +231,7 @@ function RunsTable({
               'CLS',
               'TBT',
               'Duração',
+              'PageSpeed',
             ].map((h) => (
               <th key={h} scope="col" className="px-1.5 py-2 font-medium whitespace-nowrap">
                 {h}
@@ -206,7 +241,13 @@ function RunsTable({
         </thead>
         <tbody>
           {runs.map((r) => (
-            <RunRows key={r.id} run={r} selected={r.id === selectedId} onSelect={onSelect} />
+            <RunRows
+              key={r.id}
+              run={r}
+              fallbackUrl={fallbackUrl}
+              selected={r.id === selectedId}
+              onSelect={onSelect}
+            />
           ))}
         </tbody>
       </table>
@@ -216,10 +257,12 @@ function RunsTable({
 
 function RunRows({
   run: r,
+  fallbackUrl,
   selected,
   onSelect,
 }: {
   run: RunResponse;
+  fallbackUrl: string;
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
@@ -283,10 +326,13 @@ function RunRows({
         <td className="px-1.5 py-1.5 font-mono text-xs whitespace-nowrap tabular-nums">
           {formatMs(r.durationMs)}
         </td>
+        <td className="px-1.5 py-1.5">
+          <PageSpeedLink href={pageSpeedHref(r, fallbackUrl)} />
+        </td>
       </tr>
       {r.status === 'ERROR' && r.errorMessage ? (
         <tr data-testid="run-error-row">
-          <td colSpan={13} className="px-1.5 pb-2">
+          <td colSpan={14} className="px-1.5 pb-2">
             <div className="text-score-poor flex items-start gap-1.5 text-xs">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               <span>{r.errorMessage}</span>
@@ -298,11 +344,12 @@ function RunRows({
   );
 }
 
-function RunDetail({ run }: { run: RunResponse }) {
+function RunDetail({ run, fallbackUrl }: { run: RunResponse; fallbackUrl: string }) {
   const opportunities = run.opportunities ?? [];
+  const href = pageSpeedHref(run, fallbackUrl);
   return (
     <section aria-labelledby="run-detail-title" className="space-y-3" data-testid="run-detail">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Lightbulb className="text-muted-foreground size-4" aria-hidden />
         <h3 id="run-detail-title" className="text-sm font-semibold">
           Oportunidades do Lighthouse
@@ -311,6 +358,20 @@ function RunDetail({ run }: { run: RunResponse }) {
           {STRATEGY_LABEL[run.strategy]} · {formatDateTime(run.executedAt)}
         </span>
       </div>
+      {href ? (
+        <p className="text-xs break-all">
+          <span className="text-muted-foreground">URL do PageSpeed: </span>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="pagespeed-detail-link"
+            className="text-primary underline-offset-2 hover:underline"
+          >
+            {href}
+          </a>
+        </p>
+      ) : null}
       {run.status === 'ERROR' ? (
         <p className="text-muted-foreground text-sm">
           Esta execução falhou{run.errorMessage ? `: ${run.errorMessage}` : '.'} Selecione uma

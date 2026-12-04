@@ -7,6 +7,7 @@ export * from './enums.js';
 export * from './items.js';
 export * from './items-metrics.js';
 export * from './mcp.js';
+export * from './pagespeed-url.js';
 export * from './period.js';
 export * from './projects.js';
 export * from './responses.js';

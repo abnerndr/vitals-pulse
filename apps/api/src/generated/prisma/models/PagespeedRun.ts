@@ -77,6 +77,7 @@ export type PagespeedRunMinAggregateOutputType = {
   tbtMs: number | null
   cruxOverallCategory: string | null
   durationMs: number | null
+  analyzedUrl: string | null
   executedAt: Date | null
 }
 
@@ -101,6 +102,7 @@ export type PagespeedRunMaxAggregateOutputType = {
   tbtMs: number | null
   cruxOverallCategory: string | null
   durationMs: number | null
+  analyzedUrl: string | null
   executedAt: Date | null
 }
 
@@ -126,6 +128,7 @@ export type PagespeedRunCountAggregateOutputType = {
   cruxOverallCategory: number
   opportunitiesJson: number
   durationMs: number
+  analyzedUrl: number
   executedAt: number
   _all: number
 }
@@ -182,6 +185,7 @@ export type PagespeedRunMinAggregateInputType = {
   tbtMs?: true
   cruxOverallCategory?: true
   durationMs?: true
+  analyzedUrl?: true
   executedAt?: true
 }
 
@@ -206,6 +210,7 @@ export type PagespeedRunMaxAggregateInputType = {
   tbtMs?: true
   cruxOverallCategory?: true
   durationMs?: true
+  analyzedUrl?: true
   executedAt?: true
 }
 
@@ -231,6 +236,7 @@ export type PagespeedRunCountAggregateInputType = {
   cruxOverallCategory?: true
   opportunitiesJson?: true
   durationMs?: true
+  analyzedUrl?: true
   executedAt?: true
   _all?: true
 }
@@ -343,6 +349,7 @@ export type PagespeedRunGroupByOutputType = {
   cruxOverallCategory: string | null
   opportunitiesJson: runtime.JsonValue | null
   durationMs: number | null
+  analyzedUrl: string | null
   executedAt: Date
   _count: PagespeedRunCountAggregateOutputType | null
   _avg: PagespeedRunAvgAggregateOutputType | null
@@ -391,6 +398,7 @@ export type PagespeedRunWhereInput = {
   cruxOverallCategory?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
+  analyzedUrl?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   executedAt?: Prisma.DateTimeFilter<"PagespeedRun"> | Date | string
   item?: Prisma.XOR<Prisma.MonitoredItemScalarRelationFilter, Prisma.MonitoredItemWhereInput>
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
@@ -418,6 +426,7 @@ export type PagespeedRunOrderByWithRelationInput = {
   cruxOverallCategory?: Prisma.SortOrderInput | Prisma.SortOrder
   opportunitiesJson?: Prisma.SortOrderInput | Prisma.SortOrder
   durationMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  analyzedUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   executedAt?: Prisma.SortOrder
   item?: Prisma.MonitoredItemOrderByWithRelationInput
   project?: Prisma.ProjectOrderByWithRelationInput
@@ -448,6 +457,7 @@ export type PagespeedRunWhereUniqueInput = Prisma.AtLeast<{
   cruxOverallCategory?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
+  analyzedUrl?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   executedAt?: Prisma.DateTimeFilter<"PagespeedRun"> | Date | string
   item?: Prisma.XOR<Prisma.MonitoredItemScalarRelationFilter, Prisma.MonitoredItemWhereInput>
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
@@ -475,6 +485,7 @@ export type PagespeedRunOrderByWithAggregationInput = {
   cruxOverallCategory?: Prisma.SortOrderInput | Prisma.SortOrder
   opportunitiesJson?: Prisma.SortOrderInput | Prisma.SortOrder
   durationMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  analyzedUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   executedAt?: Prisma.SortOrder
   _count?: Prisma.PagespeedRunCountOrderByAggregateInput
   _avg?: Prisma.PagespeedRunAvgOrderByAggregateInput
@@ -508,6 +519,7 @@ export type PagespeedRunScalarWhereWithAggregatesInput = {
   cruxOverallCategory?: Prisma.StringNullableWithAggregatesFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableWithAggregatesFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  analyzedUrl?: Prisma.StringNullableWithAggregatesFilter<"PagespeedRun"> | string | null
   executedAt?: Prisma.DateTimeWithAggregatesFilter<"PagespeedRun"> | Date | string
 }
 
@@ -531,6 +543,7 @@ export type PagespeedRunCreateInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
   item: Prisma.MonitoredItemCreateNestedOneWithoutRunsInput
   project: Prisma.ProjectCreateNestedOneWithoutRunsInput
@@ -558,6 +571,7 @@ export type PagespeedRunUncheckedCreateInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
 }
 
@@ -581,6 +595,7 @@ export type PagespeedRunUpdateInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   item?: Prisma.MonitoredItemUpdateOneRequiredWithoutRunsNestedInput
   project?: Prisma.ProjectUpdateOneRequiredWithoutRunsNestedInput
@@ -608,6 +623,7 @@ export type PagespeedRunUncheckedUpdateInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -633,6 +649,7 @@ export type PagespeedRunCreateManyInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
 }
 
@@ -656,6 +673,7 @@ export type PagespeedRunUpdateManyMutationInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -681,6 +699,7 @@ export type PagespeedRunUncheckedUpdateManyInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -716,6 +735,7 @@ export type PagespeedRunCountOrderByAggregateInput = {
   cruxOverallCategory?: Prisma.SortOrder
   opportunitiesJson?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
+  analyzedUrl?: Prisma.SortOrder
   executedAt?: Prisma.SortOrder
 }
 
@@ -755,6 +775,7 @@ export type PagespeedRunMaxOrderByAggregateInput = {
   tbtMs?: Prisma.SortOrder
   cruxOverallCategory?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
+  analyzedUrl?: Prisma.SortOrder
   executedAt?: Prisma.SortOrder
 }
 
@@ -779,6 +800,7 @@ export type PagespeedRunMinOrderByAggregateInput = {
   tbtMs?: Prisma.SortOrder
   cruxOverallCategory?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
+  analyzedUrl?: Prisma.SortOrder
   executedAt?: Prisma.SortOrder
 }
 
@@ -929,6 +951,7 @@ export type PagespeedRunCreateWithoutProjectInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
   item: Prisma.MonitoredItemCreateNestedOneWithoutRunsInput
 }
@@ -954,6 +977,7 @@ export type PagespeedRunUncheckedCreateWithoutProjectInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
 }
 
@@ -1008,6 +1032,7 @@ export type PagespeedRunScalarWhereInput = {
   cruxOverallCategory?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
+  analyzedUrl?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   executedAt?: Prisma.DateTimeFilter<"PagespeedRun"> | Date | string
 }
 
@@ -1031,6 +1056,7 @@ export type PagespeedRunCreateWithoutItemInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
   project: Prisma.ProjectCreateNestedOneWithoutRunsInput
 }
@@ -1056,6 +1082,7 @@ export type PagespeedRunUncheckedCreateWithoutItemInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
 }
 
@@ -1106,6 +1133,7 @@ export type PagespeedRunCreateManyProjectInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
 }
 
@@ -1129,6 +1157,7 @@ export type PagespeedRunUpdateWithoutProjectInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   item?: Prisma.MonitoredItemUpdateOneRequiredWithoutRunsNestedInput
 }
@@ -1154,6 +1183,7 @@ export type PagespeedRunUncheckedUpdateWithoutProjectInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1178,6 +1208,7 @@ export type PagespeedRunUncheckedUpdateManyWithoutProjectInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1202,6 +1233,7 @@ export type PagespeedRunCreateManyItemInput = {
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
+  analyzedUrl?: string | null
   executedAt?: Date | string
 }
 
@@ -1225,6 +1257,7 @@ export type PagespeedRunUpdateWithoutItemInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   project?: Prisma.ProjectUpdateOneRequiredWithoutRunsNestedInput
 }
@@ -1250,6 +1283,7 @@ export type PagespeedRunUncheckedUpdateWithoutItemInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1274,6 +1308,7 @@ export type PagespeedRunUncheckedUpdateManyWithoutItemInput = {
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1301,6 +1336,7 @@ export type PagespeedRunSelect<ExtArgs extends runtime.Types.Extensions.Internal
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
+  analyzedUrl?: boolean
   executedAt?: boolean
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1328,6 +1364,7 @@ export type PagespeedRunSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
+  analyzedUrl?: boolean
   executedAt?: boolean
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1355,6 +1392,7 @@ export type PagespeedRunSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
+  analyzedUrl?: boolean
   executedAt?: boolean
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1382,10 +1420,11 @@ export type PagespeedRunSelectScalar = {
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
+  analyzedUrl?: boolean
   executedAt?: boolean
 }
 
-export type PagespeedRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "itemId" | "projectId" | "strategy" | "triggerType" | "status" | "errorMessage" | "performanceScore" | "accessibilityScore" | "bestPracticesScore" | "seoScore" | "lcpMs" | "inpMs" | "cls" | "fcpMs" | "ttfbMs" | "speedIndexMs" | "tbtMs" | "cruxOverallCategory" | "opportunitiesJson" | "durationMs" | "executedAt", ExtArgs["result"]["pagespeedRun"]>
+export type PagespeedRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "itemId" | "projectId" | "strategy" | "triggerType" | "status" | "errorMessage" | "performanceScore" | "accessibilityScore" | "bestPracticesScore" | "seoScore" | "lcpMs" | "inpMs" | "cls" | "fcpMs" | "ttfbMs" | "speedIndexMs" | "tbtMs" | "cruxOverallCategory" | "opportunitiesJson" | "durationMs" | "analyzedUrl" | "executedAt", ExtArgs["result"]["pagespeedRun"]>
 export type PagespeedRunInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1427,6 +1466,11 @@ export type $PagespeedRunPayload<ExtArgs extends runtime.Types.Extensions.Intern
     cruxOverallCategory: string | null
     opportunitiesJson: runtime.JsonValue | null
     durationMs: number | null
+    /**
+     * URL that PageSpeed actually loaded (finalUrl), or the URL sent when the run failed.
+     * Null only on rows created before this column existed.
+     */
+    analyzedUrl: string | null
     executedAt: Date
   }, ExtArgs["result"]["pagespeedRun"]>
   composites: {}
@@ -1874,6 +1918,7 @@ export interface PagespeedRunFieldRefs {
   readonly cruxOverallCategory: Prisma.FieldRef<"PagespeedRun", 'String'>
   readonly opportunitiesJson: Prisma.FieldRef<"PagespeedRun", 'Json'>
   readonly durationMs: Prisma.FieldRef<"PagespeedRun", 'Int'>
+  readonly analyzedUrl: Prisma.FieldRef<"PagespeedRun", 'String'>
   readonly executedAt: Prisma.FieldRef<"PagespeedRun", 'DateTime'>
 }
     

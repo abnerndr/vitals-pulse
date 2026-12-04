@@ -22,6 +22,7 @@ describe('parsePsiResponse', () => {
       cls: 0.0123456,
       inpMs: 212,
       cruxOverallCategory: 'AVERAGE',
+      analyzedUrl: 'https://example.com/',
     });
   });
 
@@ -40,9 +41,24 @@ describe('parsePsiResponse', () => {
       cls: null,
       inpMs: null,
       cruxOverallCategory: null,
+      analyzedUrl: null,
     });
     expect(m.opportunitiesJson).toEqual([]);
     expect(parsePsiResponse({}).performanceScore).toBeNull();
+  });
+
+  it('prefers the final URL and ignores non-http values', () => {
+    expect(
+      parsePsiResponse({
+        lighthouseResult: {
+          requestedUrl: 'https://example.com/start',
+          finalUrl: 'https://example.com/final',
+        },
+      }).analyzedUrl,
+    ).toBe('https://example.com/final');
+    expect(
+      parsePsiResponse({ lighthouseResult: { finalUrl: 'javascript:alert(1)' } }).analyzedUrl,
+    ).toBeNull();
   });
 
   it('keeps a 0 score as 0 (not null)', () => {

@@ -303,6 +303,8 @@ describe('get_item_history_and_diagnostics', () => {
         'fcpMs',
         'ttfbMs',
         'tbtMs',
+        'analyzedUrl',
+        'pagespeedUrl',
       ].sort(),
     );
     expect(r.latestDiagnostics).toEqual([

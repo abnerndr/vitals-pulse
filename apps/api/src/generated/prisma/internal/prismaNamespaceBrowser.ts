@@ -145,6 +145,7 @@ export const PagespeedRunScalarFieldEnum = {
   cruxOverallCategory: 'cruxOverallCategory',
   opportunitiesJson: 'opportunitiesJson',
   durationMs: 'durationMs',
+  analyzedUrl: 'analyzedUrl',
   executedAt: 'executedAt'
 } as const
 

@@ -86,6 +86,10 @@ export const runResponseSchema = z.object({
   cruxOverallCategory: z.string().nullable(),
   opportunities: z.array(opportunitySchema).nullable(),
   durationMs: z.number().nullable(),
+  /** Page that was measured. Null on runs stored before this field existed. */
+  analyzedUrl: z.string().nullable(),
+  /** Clickable PageSpeed Insights report. Null when analyzedUrl is missing or not http(s). */
+  pagespeedUrl: z.string().nullable(),
   executedAt: dateTime,
 });
 export type RunResponse = z.infer<typeof runResponseSchema>;

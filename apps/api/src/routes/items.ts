@@ -12,6 +12,7 @@ import {
   type CronPreview,
   type ItemRunsResponse,
   type ManualRunResponse,
+  pagespeedReportUrl,
   type Opportunity,
   type RunResponse,
 } from '@vitalspulse/shared';
@@ -67,6 +68,8 @@ function toRun(r: PagespeedRun): RunResponse {
       ? (r.opportunitiesJson as unknown as Opportunity[])
       : null,
     durationMs: r.durationMs,
+    analyzedUrl: r.analyzedUrl,
+    pagespeedUrl: r.analyzedUrl ? pagespeedReportUrl(r.analyzedUrl, r.strategy) : null,
     executedAt: r.executedAt.toISOString(),
   };
 }

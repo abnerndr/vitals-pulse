@@ -92,6 +92,7 @@ export function createRunner(deps: RunnerDeps) {
           status: 'SUCCESS',
           ...m,
           opportunitiesJson: m.opportunitiesJson as unknown as Prisma.InputJsonValue,
+          analyzedUrl: m.analyzedUrl ?? item.url,
           durationMs: Date.now() - started,
         },
       });
@@ -103,7 +104,13 @@ export function createRunner(deps: RunnerDeps) {
       }
       const message = e instanceof PsiError ? e.message : 'Erro inesperado ao executar o PageSpeed';
       return prisma.pagespeedRun.create({
-        data: { ...base, status: 'ERROR', errorMessage: message, durationMs: Date.now() - started },
+        data: {
+          ...base,
+          status: 'ERROR',
+          errorMessage: message,
+          analyzedUrl: item.url,
+          durationMs: Date.now() - started,
+        },
       });
     }
   }
@@ -129,7 +136,7 @@ export function createRunner(deps: RunnerDeps) {
    * lastStatus=ERROR) instead of silently doing nothing. No Google call and no usage log: no quota used.
    */
   async function recordPrecheckFailure(
-    item: { id: string; projectId: string },
+    item: { id: string; projectId: string; url: string },
     strategies: RunStrategy[],
     err: HttpError,
   ): Promise<PagespeedRun[]> {
@@ -146,6 +153,7 @@ export function createRunner(deps: RunnerDeps) {
             executedAt,
             status: 'ERROR',
             errorMessage: precheckMessage(err),
+            analyzedUrl: item.url,
             durationMs: 0,
           },
         }),

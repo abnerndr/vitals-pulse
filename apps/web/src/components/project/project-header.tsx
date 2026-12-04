@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { ReportActions } from '@/components/report-actions';
 import { toast } from 'sonner';
 import {
   createProjectSchema,
@@ -72,22 +73,28 @@ export function ProjectHeader({
           </span>
         </p>
       </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="Ações do projeto">
-            <MoreHorizontal aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
-            <Pencil aria-hidden /> Renomear
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-            <Trash2 aria-hidden /> Excluir
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <ReportActions
+          dayUrl={`/api/projects/${encodeURIComponent(project.slug)}/report?range=day`}
+          lastMonthUrl={`/api/projects/${encodeURIComponent(project.slug)}/report?range=last-month`}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Ações do projeto">
+              <MoreHorizontal aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
+              <Pencil aria-hidden /> Renomear
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+              <Trash2 aria-hidden /> Excluir
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       <RenameDialog project={project} open={renameOpen} onOpenChange={setRenameOpen} />
       <DeleteDialog
         project={project}

@@ -1,4 +1,4 @@
-import type { GetItemHistoryArgs, Opportunity } from '@vitalspulse/shared';
+import { pagespeedReportUrl, type GetItemHistoryArgs, type Opportunity } from '@vitalspulse/shared';
 import { prisma } from '../../lib/prisma.js';
 import { resolveRange } from '../../services/metrics.js';
 import { assertProjectScope, findProjectItem, type McpToolContext } from '../context.js';
@@ -43,6 +43,7 @@ export async function getItemHistoryAndDiagnostics(ctx: McpToolContext, args: Ge
         fcpMs: true,
         ttfbMs: true,
         tbtMs: true,
+        analyzedUrl: true,
       },
     }),
     prisma.pagespeedRun.count({ where }),
@@ -72,7 +73,11 @@ export async function getItemHistoryAndDiagnostics(ctx: McpToolContext, args: Ge
     range: { start: range.start.toISOString(), end: range.end.toISOString() },
     totalRunsInRange,
     truncated: totalRunsInRange > runs.length,
-    runs: runs.reverse().map((r) => ({ ...r, executedAt: r.executedAt.toISOString() })),
+    runs: runs.reverse().map((r) => ({
+      ...r,
+      executedAt: r.executedAt.toISOString(),
+      pagespeedUrl: r.analyzedUrl ? pagespeedReportUrl(r.analyzedUrl, r.strategy) : null,
+    })),
     latestDiagnostics: latest
       .filter((r) => r !== null)
       .map((r) => ({

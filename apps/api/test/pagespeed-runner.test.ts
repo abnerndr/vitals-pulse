@@ -80,6 +80,7 @@ describe('runner.runItem', () => {
       cls: 0.0123456,
       inpMs: 212,
       cruxOverallCategory: 'AVERAGE',
+      analyzedUrl: 'https://example.com/',
     });
     expect(stored[0]!.durationMs).toBeGreaterThanOrEqual(0);
     const opps = stored[0]!.opportunitiesJson as { id: string }[];
@@ -126,6 +127,8 @@ describe('runner.runItem', () => {
     expect(runs[0]!.errorMessage).toContain('403');
     expect(runs[0]!.errorMessage).not.toContain('SECRET-KEY-123');
     expect(runs[0]!.performanceScore).toBeNull();
+    expect(runs[0]!.analyzedUrl).toBe('https://example.com/');
+    expect(runs[1]!.analyzedUrl).toBe('https://example.com/');
     expect(
       (await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } })).lastStatus,
     ).toBe('ERROR');
@@ -233,7 +236,8 @@ describe('runner.runItem', () => {
               r.status === 'ERROR' &&
               r.triggerType === 'CRON' &&
               r.durationMs === 0 &&
-              r.errorMessage === message,
+              r.errorMessage === message &&
+              r.analyzedUrl === 'https://example.com/',
           ),
         ).toBe(true);
         const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
