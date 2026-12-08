@@ -1,7 +1,14 @@
-import { pagespeedReportUrl, type Opportunity, type RunStrategy } from '@vitalspulse/shared';
+import {
+  pagespeedReportUrl,
+  type FieldScope,
+  type Opportunity,
+  type RunSample,
+  type RunStrategy,
+} from '@vitalspulse/shared';
 import { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { STATS_TIMEZONE } from '../lib/stats.js';
+import { performanceRange } from './pagespeed/samples.js';
 
 export const REPORT_RANGES = ['day', 'last-month'] as const;
 export type ReportRange = (typeof REPORT_RANGES)[number];
@@ -27,13 +34,22 @@ export interface ReportRun {
   accessibilityScore: number | null;
   bestPracticesScore: number | null;
   seoScore: number | null;
+  /** Lab (Lighthouse) metrics. */
   lcpMs: number | null;
-  fieldInpMs: number | null;
   cls: number | null;
   fcpMs: number | null;
   serverResponseMs: number | null;
   speedIndexMs: number | null;
   tbtMs: number | null;
+  /** Field (CrUX) metrics and their scope (this URL or the whole origin). */
+  fieldLcpMs: number | null;
+  fieldInpMs: number | null;
+  fieldCls: number | null;
+  fieldFcpMs: number | null;
+  fieldTtfbMs: number | null;
+  fieldScope: FieldScope | null;
+  sampleCount: number;
+  samples: RunSample[] | null;
   durationMs: number | null;
   opportunities: Opportunity[];
 }
@@ -157,12 +173,19 @@ export async function loadMetricsReport(input: {
       bestPracticesScore: run.bestPracticesScore,
       seoScore: run.seoScore,
       lcpMs: run.lcpMs,
-      fieldInpMs: run.fieldInpMs,
       cls: run.cls,
       fcpMs: run.fcpMs,
       serverResponseMs: run.serverResponseMs,
       speedIndexMs: run.speedIndexMs,
       tbtMs: run.tbtMs,
+      fieldLcpMs: run.fieldLcpMs,
+      fieldInpMs: run.fieldInpMs,
+      fieldCls: run.fieldCls,
+      fieldFcpMs: run.fieldFcpMs,
+      fieldTtfbMs: run.fieldTtfbMs,
+      fieldScope: run.fieldScope,
+      sampleCount: run.sampleCount,
+      samples: Array.isArray(run.samplesJson) ? (run.samplesJson as unknown as RunSample[]) : null,
       durationMs: run.durationMs,
       opportunities: asOpportunities(run.opportunitiesJson),
     });
@@ -243,10 +266,18 @@ function cls(value: number | null): string {
   }).format(value);
 }
 
-function avg(values: Array<number | null>): string {
+function mean(values: Array<number | null>): number | null {
   const nums = values.filter((v): v is number => v != null);
-  if (nums.length === 0) return '—';
-  return NUMBER.format(nums.reduce((a, b) => a + b, 0) / nums.length);
+  return nums.length === 0 ? null : nums.reduce((a, b) => a + b, 0) / nums.length;
+}
+
+function avg(values: Array<number | null>): string {
+  const m = mean(values);
+  return m === null ? '—' : NUMBER.format(m);
+}
+
+function avgMs(values: Array<number | null>): string {
+  return ms(mean(values));
 }
 
 function link(href: string | null, text: string): string {
@@ -257,6 +288,41 @@ function link(href: string | null, text: string): string {
 function runPageUrl(run: ReportRun, itemUrl: string): string {
   return run.analyzedUrl ?? itemUrl;
 }
+
+/** Performance score, followed by the sample range when the run took several samples. */
+function perfCell(run: ReportRun): string {
+  const range =
+    run.sampleCount > 1
+      ? performanceRange((run.samples ?? []).map((s) => s.performanceScore))
+      : null;
+  return range
+    ? `${score(run.performanceScore)} <small title="Mediana de ${run.sampleCount} execuções">(${score(range.min)}–${score(range.max)})</small>`
+    : score(run.performanceScore);
+}
+
+function scopeText(scope: FieldScope | null): string {
+  if (scope === 'URL') return 'Esta URL';
+  if (scope === 'ORIGIN') return 'Origem';
+  return '—';
+}
+
+const STRATEGY_TEXT = { MOBILE: 'Mobile', DESKTOP: 'Desktop' } as const;
+
+/** One line per strategy: lab and field averages are never mixed across Mobile and Desktop. */
+function strategySummary(ok: ReportRun[]): string {
+  return (['MOBILE', 'DESKTOP'] as const)
+    .map((strategy) => {
+      const runs = ok.filter((r) => r.strategy === strategy);
+      if (runs.length === 0) return null;
+      return `${STRATEGY_TEXT[strategy]}: performance média ${avg(runs.map((r) => r.performanceScore))} · LCP médio (laboratório) ${avgMs(runs.map((r) => r.lcpMs))} · INP médio (usuários reais) ${avgMs(runs.map((r) => r.fieldInpMs))}`;
+    })
+    .filter((line): line is string => line !== null)
+    .map((line) => `<br>${esc(line)}`)
+    .join('');
+}
+
+/** Columns of the runs table (row-spanning cells of errors and opportunities use it). */
+const COLUMNS = 21;
 
 export function renderMetricsReport(report: MetricsReport): string {
   const tz = report.timezone;
@@ -279,7 +345,7 @@ export function renderMetricsReport(report: MetricsReport): string {
           const opp =
             run.opportunities.length === 0
               ? ''
-              : `<tr class="opp"><td colspan="16"><strong>Oportunidades:</strong> ${run.opportunities
+              : `<tr class="opp"><td colspan="${COLUMNS}"><strong>Oportunidades:</strong> ${run.opportunities
                   .map((o) => {
                     const savings = [
                       o.savingsMs ? `-${ms(o.savingsMs)}` : '',
@@ -291,24 +357,29 @@ export function renderMetricsReport(report: MetricsReport): string {
                   })
                   .join('; ')}</td></tr>`;
           const error = run.errorMessage
-            ? `<tr class="err"><td colspan="16">${esc(run.errorMessage)}</td></tr>`
+            ? `<tr class="err"><td colspan="${COLUMNS}">${esc(run.errorMessage)}</td></tr>`
             : '';
           return `<tr>
             <td>${esc(stamp(run.executedAt, tz))}</td>
             <td>${run.strategy === 'MOBILE' ? 'Mobile' : 'Desktop'}</td>
             <td>${run.triggerType === 'CRON' ? 'Agendada' : 'Manual'}</td>
             <td>${run.status === 'SUCCESS' ? 'Sucesso' : 'Erro'}</td>
-            <td>${score(run.performanceScore)}</td>
+            <td>${perfCell(run)}</td>
             <td>${score(run.accessibilityScore)}</td>
             <td>${score(run.bestPracticesScore)}</td>
             <td>${score(run.seoScore)}</td>
-            <td>${ms(run.lcpMs)}</td>
+            <td class="lab">${ms(run.lcpMs)}</td>
+            <td class="lab">${ms(run.tbtMs)}</td>
+            <td class="lab">${cls(run.cls)}</td>
+            <td class="lab">${ms(run.fcpMs)}</td>
+            <td class="lab">${ms(run.speedIndexMs)}</td>
+            <td class="lab">${ms(run.serverResponseMs)}</td>
+            <td>${scopeText(run.fieldScope)}</td>
+            <td>${ms(run.fieldLcpMs)}</td>
             <td>${ms(run.fieldInpMs)}</td>
-            <td>${cls(run.cls)}</td>
-            <td>${ms(run.fcpMs)}</td>
-            <td>${ms(run.serverResponseMs)}</td>
-            <td>${ms(run.speedIndexMs)}</td>
-            <td>${ms(run.tbtMs)}</td>
+            <td>${cls(run.fieldCls)}</td>
+            <td>${ms(run.fieldFcpMs)}</td>
+            <td>${ms(run.fieldTtfbMs)}</td>
             <td>${psi ? link(psi, psi) : '—'}</td>
           </tr>${error}${opp}`;
         })
@@ -316,12 +387,18 @@ export function renderMetricsReport(report: MetricsReport): string {
       const body =
         item.runs.length === 0
           ? '<p>Nenhuma execução neste período.</p>'
-          : `<p class="summary">Execuções: ${item.runs.length} · Sucesso: ${ok.length} · Performance média: ${avg(ok.map((r) => r.performanceScore))} · LCP médio: ${avg(ok.map((r) => r.lcpMs))} · INP médio: ${avg(ok.map((r) => r.fieldInpMs))} · CLS médio: ${avg(ok.map((r) => r.cls))}</p>
+          : `<p class="summary">Execuções: ${item.runs.length} · Sucesso: ${ok.length}${strategySummary(ok)}</p>
             <table>
               <thead><tr>
+                <th colspan="8"></th>
+                <th colspan="6" class="lab">Laboratório (Lighthouse)</th>
+                <th colspan="6">Usuários reais (CrUX, 28 dias)</th>
+                <th></th>
+              </tr><tr>
                 <th>Data</th><th>Estratégia</th><th>Origem</th><th>Status</th>
                 <th>Perf.</th><th>A11y</th><th>BP</th><th>SEO</th>
-                <th>LCP</th><th>INP</th><th>CLS</th><th>FCP</th><th>TTFB</th><th>Speed Index</th><th>TBT</th>
+                <th class="lab">LCP</th><th class="lab">TBT</th><th class="lab">CLS</th><th class="lab">FCP</th><th class="lab">Speed Index</th><th class="lab">Resposta do servidor</th>
+                <th>Escopo</th><th>LCP</th><th>INP</th><th>CLS</th><th>FCP</th><th>TTFB</th>
                 <th>URL do PageSpeed</th>
               </tr></thead>
               <tbody>${rows}</tbody>
@@ -350,6 +427,8 @@ export function renderMetricsReport(report: MetricsReport): string {
     th { background: #f4f6f8; }
     a { color: #0b57d0; word-break: break-all; }
     .err td, .opp td { background: #fafafa; }
+    .lab { background: #f8fafc; }
+    small { color: #556; }
     section { break-inside: avoid; }
   </style>
 </head>

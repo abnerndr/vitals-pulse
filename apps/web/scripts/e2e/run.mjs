@@ -531,16 +531,20 @@ try {
         assert.equal(summary.project.name, PROJECT);
         assert.equal(summary.period, '30d');
         assert.equal(summary.strategy, 'all');
-        const web = await api(
-          'GET',
-          `/api/projects/${state.slug}/metrics?period=30d&strategy=all`,
-          { cookie: await cookieOf(adminCtx) },
-        );
-        assert.equal(web.status, 200);
-        assert.equal(typeof summary.current.performance, 'number');
-        assert.ok(summary.runsCount >= 2, `runsCount ${summary.runsCount}`);
-        assert.equal(summary.runsCount, web.json.runsCount);
-        assert.equal(summary.current.performance, web.json.current.performance);
+        // "all" = Mobile and Desktop reported separately, each matching the web for that strategy
+        for (const strategy of ['mobile', 'desktop']) {
+          const web = await api(
+            'GET',
+            `/api/projects/${state.slug}/metrics?period=30d&strategy=${strategy}`,
+            { cookie: await cookieOf(adminCtx) },
+          );
+          assert.equal(web.status, 200);
+          const mine = summary.byStrategy[strategy];
+          assert.equal(typeof mine.lab.current.performance, 'number');
+          assert.ok(mine.runsCount >= 1, `${strategy} runsCount ${mine.runsCount}`);
+          assert.equal(mine.runsCount, web.json.runsCount);
+          assert.equal(mine.lab.current.performance, web.json.current.performance);
+        }
         assert.deepEqual(summary.items, { total: 1, active: 1 });
         const denied = await client.callTool({
           name: 'get_project_summary',

@@ -514,13 +514,29 @@ describe('items API', () => {
         projectId: item.projectId,
         triggerType: 'MANUAL' as const,
       };
+      const sample = (performanceScore: number) => ({
+        performanceScore,
+        accessibilityScore: null,
+        bestPracticesScore: null,
+        seoScore: null,
+        lcpMs: null,
+        fcpMs: null,
+        tbtMs: null,
+        cls: null,
+        speedIndexMs: null,
+        fetchTime: null,
+      });
       await prisma.pagespeedRun.create({
         data: {
           ...base,
           strategy: 'MOBILE',
           status: 'SUCCESS',
           analyzedUrl: 'https://example.com/hoje',
-          performanceScore: 80,
+          performanceScore: 62,
+          sampleCount: 3,
+          samplesJson: [sample(58), sample(62), sample(67)],
+          fieldScope: 'URL',
+          fieldInpMs: 180,
           opportunitiesJson: [{ id: 'unused-javascript', title: 'JS <script>' }],
           executedAt: mid(today.start, today.end),
         },
@@ -548,6 +564,9 @@ describe('items API', () => {
       expect(day.body).toContain('JS &lt;script&gt;');
       expect(day.body).toContain('Home &lt;x&gt;');
       expect(day.body).not.toContain('<script>');
+      expect(day.body).toContain('Laboratório');
+      expect(day.body).toContain('Usuários reais');
+      expect(day.body).toContain('58–67');
 
       const month = await call('GET', `/api/projects/${slug}/report?range=last-month`);
       expect(month.statusCode).toBe(200);

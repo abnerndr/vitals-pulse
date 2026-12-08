@@ -287,14 +287,14 @@ describe('/mcp end-to-end with the SDK client (Streamable HTTP)', () => {
       expect(ok.isError).toBeFalsy();
       const data = ok.structuredContent as Json;
       expect(data.project).toEqual({ name: 'Loja Virtual', slug: 'loja-virtual' });
-      expect(data.runsCount).toBe(1);
-      expect(data.current.performance).toBe(72);
-      expect(data.current.fcpMs).toBeNull(); // never invented
-      expect(data.coreWebVitals[0]).toMatchObject({
-        metric: 'LCP',
-        value: 3100,
-        status: 'needs-improvement',
-      });
+      expect(Object.keys(data.byStrategy)).toEqual(['mobile']);
+      const mobile = data.byStrategy.mobile;
+      expect(mobile.runsCount).toBe(1);
+      expect(mobile.lab.current.performance).toBe(72);
+      expect(mobile.lab.current.lcpMs).toBe(3100);
+      expect(mobile.lab.current.fcpMs).toBeNull(); // never invented
+      // Core Web Vitals are field (CrUX) data: this run has none, so LCP stays empty.
+      expect(mobile.coreWebVitals[0]).toMatchObject({ metric: 'LCP', value: null, status: null });
       const text = (ok.content as { type: string; text: string }[])[0]!;
       expect(text.type).toBe('text');
       expect(text.text).toContain('Loja Virtual');
@@ -343,8 +343,8 @@ describe('/mcp end-to-end with the SDK client (Streamable HTTP)', () => {
         arguments: { mode: 'strategies', url: 'https://loja.example.com/' },
       });
       expect(compare.isError).toBeFalsy();
-      expect((compare.structuredContent as Json).mobile.performance).toBe(72);
-      expect((compare.structuredContent as Json).desktop.performance).toBeNull();
+      expect((compare.structuredContent as Json).mobile.lab.performance).toBe(72);
+      expect((compare.structuredContent as Json).desktop.lab.performance).toBeNull();
 
       const invalid = await client.callTool({
         name: 'compare_strategies_or_periods',
