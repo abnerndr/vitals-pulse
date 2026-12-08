@@ -72,6 +72,22 @@ export const opportunitySchema = z.object({
 });
 export type Opportunity = z.infer<typeof opportunitySchema>;
 
+/** One PSI execution behind a run (the run stores the median one in full). */
+export const runSampleSchema = z.object({
+  performanceScore: score,
+  accessibilityScore: score,
+  bestPracticesScore: score,
+  seoScore: score,
+  lcpMs: z.number().nullable(),
+  fcpMs: z.number().nullable(),
+  tbtMs: z.number().nullable(),
+  cls: z.number().nullable(),
+  speedIndexMs: z.number().nullable(),
+  /** When Google ran this analysis (ISO). */
+  fetchTime: z.string().nullable(),
+});
+export type RunSample = z.infer<typeof runSampleSchema>;
+
 export const runResponseSchema = z.object({
   id: idSchema,
   itemId: idSchema,
