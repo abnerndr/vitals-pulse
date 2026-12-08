@@ -138,7 +138,8 @@ export function createMcpServer(ctx: McpToolContext, log: Logger = console): Mcp
     {
       title: 'Listar URLs monitoradas',
       description:
-        'Lista todas as URLs (itens) do projeto com id, status ativo/pausado, expressão cron, resumo do agendamento, fuso, próxima execução, último status (QUEUED = na fila de coletas) e o resultado mais recente de cada estratégia (mobile/desktop), com `sampleCount` (execuções do PageSpeed por coleta; as notas são a mediana) e `performanceRange` (menor e maior nota entre elas).' +
+        'Lista todas as URLs (itens) do projeto com id, status ativo/pausado, expressão cron, resumo do agendamento, fuso, próxima execução, último status (QUEUED = na fila de coletas) e o resultado mais recente de cada estratégia (mobile/desktop): `scores`, `lab`, `field` e `samples` (quantas execuções do PageSpeed a coleta fez, com a menor e a maior nota; as notas são a mediana; null com uma execução só).' +
+        DATA_HINT +
         SCOPE_HINT,
       inputSchema: listProjectItemsArgsSchema,
       annotations: READ_ONLY,

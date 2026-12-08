@@ -13,9 +13,19 @@ export const itemLatestRunSchema = z.object({
   accessibilityScore: score,
   bestPracticesScore: score,
   seoScore: score,
+  /** Lab (Lighthouse) metrics of the median sample. */
   lcpMs: z.number().nullable(),
-  fieldInpMs: z.number().nullable(),
   cls: z.number().nullable(),
+  fcpMs: z.number().nullable(),
+  tbtMs: z.number().nullable(),
+  speedIndexMs: z.number().nullable(),
+  /** Field (CrUX, 28 days) metrics; scope URL = this page, ORIGIN = whole site, null = none. */
+  fieldScope: fieldScopeSchema.nullable(),
+  fieldLcpMs: z.number().nullable(),
+  fieldInpMs: z.number().nullable(),
+  fieldCls: z.number().nullable(),
+  fieldFcpMs: z.number().nullable(),
+  fieldTtfbMs: z.number().nullable(),
   /** PSI executions behind this run (the stored scores are the median one). */
   sampleCount: z.number().int().min(1),
   /** Lowest and highest performance score among the samples; null with fewer than 2 scored samples. */

@@ -45,8 +45,16 @@ function toLatest(r: LatestRow): ItemLatestRun {
     bestPracticesScore: r.bestPracticesScore,
     seoScore: r.seoScore,
     lcpMs: r.lcpMs,
-    fieldInpMs: r.fieldInpMs,
     cls: r.cls,
+    fcpMs: r.fcpMs,
+    tbtMs: r.tbtMs,
+    speedIndexMs: r.speedIndexMs,
+    fieldScope: r.fieldScope,
+    fieldLcpMs: r.fieldLcpMs,
+    fieldInpMs: r.fieldInpMs,
+    fieldCls: r.fieldCls,
+    fieldFcpMs: r.fieldFcpMs,
+    fieldTtfbMs: r.fieldTtfbMs,
     sampleCount: r.sampleCount,
     performanceRange: performanceRange(r.sampleScores),
     scheduledFor: r.scheduledFor?.toISOString() ?? null,
@@ -68,7 +76,9 @@ export async function withLatestRuns(
     SELECT DISTINCT ON ("itemId", strategy)
            "itemId", strategy::text AS strategy, status::text AS status,
            "performanceScore", "accessibilityScore", "bestPracticesScore", "seoScore",
-           "lcpMs", "fieldInpMs", cls, "sampleCount", "scheduledFor", "executedAt",
+           "lcpMs", cls, "fcpMs", "tbtMs", "speedIndexMs",
+           "fieldScope"::text AS "fieldScope", "fieldLcpMs", "fieldInpMs", "fieldCls",
+           "fieldFcpMs", "fieldTtfbMs", "sampleCount", "scheduledFor", "executedAt",
            CASE WHEN jsonb_typeof("samplesJson") = 'array'
                 THEN (SELECT jsonb_agg(s -> 'performanceScore') FROM jsonb_array_elements("samplesJson") s)
            END AS "sampleScores"

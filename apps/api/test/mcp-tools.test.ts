@@ -294,14 +294,19 @@ describe('list_project_items', () => {
       timezone: 'America/Sao_Paulo',
       nextRunAt: '2030-01-01T11:00:00.000Z',
     });
+    // Lab and field kept apart; the field block carries its CrUX scope.
     expect(a!.latest.mobile).toMatchObject({
       status: 'SUCCESS',
-      performanceScore: 80,
-      lcpMs: 2000,
-      sampleCount: 1,
-      performanceRange: null,
+      scores: { performance: 80, accessibility: 95, bestPractices: 100, seo: 90 },
+      lab: { lcpMs: 2000, cls: 0.05, fcpMs: 1500, tbtMs: 100 },
+      field: { scope: 'URL', lcpMs: 2400, inpMs: 150, cls: 0.05, fcpMs: 1500, ttfbMs: 700 },
+      samples: null,
     });
-    expect(a!.latest.desktop).toMatchObject({ status: 'ERROR', performanceScore: null });
+    expect(a!.latest.desktop).toMatchObject({
+      status: 'ERROR',
+      scores: { performance: null },
+      field: { scope: null },
+    });
     expect(b).toMatchObject({ id: itemB, isActive: false, nextRunAt: null });
     expect(b!.latest).toEqual({ mobile: null, desktop: null });
   });
