@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextRuns, summarizeCron } from '../../src/services/schedule-summary.js';
+import { nextRuns, summarizeCron, ticksBetween } from '../../src/services/schedule-summary.js';
 
 const TZ = 'America/Sao_Paulo';
 
@@ -44,5 +44,57 @@ describe('nextRuns', () => {
       // 08:30 BRT (UTC-3, no DST) = 11:30 UTC
       expect(r.toISOString().slice(11, 16)).toBe('11:30');
     }
+  });
+});
+
+describe('ticksBetween', () => {
+  const iso = (d: Date[]) => d.map((x) => x.toISOString());
+
+  it('lists every tick from `from` to `to`, inclusive', () => {
+    const ticks = ticksBetween(
+      '*/15 * * * *',
+      TZ,
+      new Date('2026-12-08T11:00:00.000Z'), // 08:00 in São Paulo
+      new Date('2026-12-08T12:00:00.000Z'),
+    );
+    expect(iso(ticks)).toEqual([
+      '2026-12-08T11:00:00.000Z',
+      '2026-12-08T11:15:00.000Z',
+      '2026-12-08T11:30:00.000Z',
+      '2026-12-08T11:45:00.000Z',
+      '2026-12-08T12:00:00.000Z',
+    ]);
+  });
+
+  it('rounds `from` up to the minute', () => {
+    const ticks = ticksBetween(
+      '*/15 * * * *',
+      TZ,
+      new Date('2026-12-08T11:07:30.000Z'),
+      new Date('2026-12-08T11:30:00.000Z'),
+    );
+    expect(iso(ticks)).toEqual(['2026-12-08T11:15:00.000Z', '2026-12-08T11:30:00.000Z']);
+  });
+
+  it('one tick per day across the end of daylight saving time', () => {
+    const ticks = ticksBetween(
+      '30 2 * * *',
+      'America/New_York',
+      new Date('2026-10-30T00:00:00.000Z'),
+      new Date('2026-11-03T00:00:00.000Z'),
+    );
+    const days = ticks.map((d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));
+    expect(days).toEqual(['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02']);
+  });
+
+  it('empty when `from` is after `to`', () => {
+    expect(
+      ticksBetween(
+        '* * * * *',
+        TZ,
+        new Date('2026-12-08T12:00:00Z'),
+        new Date('2026-12-08T11:00:00Z'),
+      ),
+    ).toEqual([]);
   });
 });

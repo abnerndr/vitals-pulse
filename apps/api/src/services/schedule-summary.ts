@@ -89,6 +89,27 @@ export function nextRuns(expression: string, timezone: string, count: number): D
   }
 }
 
+/**
+ * Every tick of the schedule in [from, to] (from rounded up to the minute), checked minute by minute
+ * with node-cron's own matcher so recovered ticks agree with the live clock (DST included).
+ */
+export function ticksBetween(expression: string, timezone: string, from: Date, to: Date): Date[] {
+  const start = Math.ceil(from.getTime() / 60_000) * 60_000;
+  const end = to.getTime();
+  if (start > end) return [];
+  const task = cron.createTask(expression, () => undefined, { timezone });
+  try {
+    const ticks: Date[] = [];
+    for (let t = start; t <= end; t += 60_000) {
+      const d = new Date(t);
+      if (task.match(d)) ticks.push(d);
+    }
+    return ticks;
+  } finally {
+    void Promise.resolve(task.destroy()).catch(() => undefined);
+  }
+}
+
 /** True when node-cron accepts the expression (stricter/complementary to the shared syntax check). */
 export function isSchedulable(expression: string): boolean {
   return cron.validate(expression);

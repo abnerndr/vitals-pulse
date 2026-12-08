@@ -1,47 +1,24 @@
 import cron from 'node-cron';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HttpError } from '../src/lib/http-error.js';
 import { prisma } from '../src/lib/prisma.js';
-import { createPsiClient } from '../src/services/pagespeed/client.js';
-import { createRunner } from '../src/services/pagespeed/runner.js';
 import { createScheduler } from '../src/services/scheduler.js';
-import { createUser, resetAll } from './support/helpers.js';
-
-async function seed(overrides: Record<string, unknown> = {}) {
-  const user = await createUser();
-  const project = await prisma.project.create({
-    data: {
-      name: 'P',
-      slug: `p-${Math.random().toString(36).slice(2)}`,
-      createdById: user.id,
-      organizationId: user.organizationId,
-    },
-  });
-  return prisma.monitoredItem.create({
-    data: {
-      projectId: project.id,
-      label: 'Home',
-      url: 'https://example.com/',
-      strategy: 'BOTH',
-      cronExpression: '0 8 * * *',
-      scheduleSummary: 'Diariamente às 08:00',
-      ...overrides,
-    },
-  });
-}
+import { resetAll, seedItem } from './support/helpers.js';
 
 const quiet = { info: () => undefined, error: vi.fn() };
 let scheduler: ReturnType<typeof createScheduler>;
-let runItem: ReturnType<typeof vi.fn>;
+let enqueue: ReturnType<typeof vi.fn<(itemId: string, scheduledFor: Date) => Promise<void>>>;
 
 beforeEach(async () => {
   await resetAll();
-  runItem = vi.fn().mockResolvedValue([]);
-  scheduler = createScheduler({ runItem, logger: quiet });
+  enqueue = vi.fn(async () => undefined);
+  scheduler = createScheduler({ enqueue, logger: quiet });
   quiet.error.mockClear();
 });
 afterEach(() => scheduler.stopAll());
-afterAll(resetAll);
+afterAll(async () => {
+  await resetAll();
+  await prisma.$disconnect();
+});
 
 const spec = (id: string, extra = {}) => ({
   id,
@@ -50,6 +27,8 @@ const spec = (id: string, extra = {}) => ({
   isActive: true,
   ...extra,
 });
+
+const read = (id: string) => prisma.monitoredItem.findUniqueOrThrow({ where: { id } });
 
 describe('CronScheduler', () => {
   it('upsert registers a real node-cron job; remove/inactive destroys it', () => {
@@ -80,83 +59,69 @@ describe('CronScheduler', () => {
     expect(scheduler.size).toBe(0);
   });
 
-  it('start loads only active items and sets nextRunAt', async () => {
-    const active = await seed();
-    const paused = await seed({ isActive: false });
-    await scheduler.start();
-    expect(scheduler.has(active.id)).toBe(true);
-    expect(scheduler.has(paused.id)).toBe(false);
-    const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: active.id } });
+  it('a tick enqueues the item for that minute, then refreshes nextRunAt', async () => {
+    const { item } = await seedItem();
+    scheduler.upsert(spec(item.id));
+    const before = Date.now();
+    await scheduler.getJob(item.id)!.execute();
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    const [id, tick] = enqueue.mock.calls[0]!;
+    expect(id).toBe(item.id);
+    expect(tick.getUTCSeconds()).toBe(0);
+    expect(tick.getUTCMilliseconds()).toBe(0);
+    expect(Math.abs(tick.getTime() - before)).toBeLessThan(61_000);
+    const row = await read(item.id);
     expect(row.nextRunAt!.getTime()).toBeGreaterThan(Date.now());
   });
 
-  it('job runs the item as CRON and refreshes nextRunAt', async () => {
-    const item = await seed();
+  it('nextRunAt is updated only after the enqueue resolves', async () => {
+    const { item } = await seedItem();
+    let finish!: () => void;
+    enqueue.mockReturnValueOnce(new Promise<void>((r) => (finish = r)));
     scheduler.upsert(spec(item.id));
-    await scheduler.getJob(item.id)!.execute();
-    expect(runItem).toHaveBeenCalledWith(item.id, { trigger: 'CRON' });
-    const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
-    expect(row.nextRunAt).not.toBeNull();
+    const running = scheduler.getJob(item.id)!.execute();
+    await vi.waitFor(() => expect(enqueue).toHaveBeenCalled());
+    expect((await read(item.id)).nextRunAt).toBeNull();
+    finish();
+    await running;
+    expect((await read(item.id)).nextRunAt).not.toBeNull();
   });
 
-  it('skips on 409 without logging an error', async () => {
-    const item = await seed();
-    runItem.mockRejectedValue(new HttpError(409, 'Execução já em andamento'));
-    scheduler.upsert(spec(item.id));
-    await scheduler.getJob(item.id)!.execute();
-    expect(quiet.error).not.toHaveBeenCalled();
-    expect(scheduler.has(item.id)).toBe(true);
-  });
-
-  it('logs unexpected errors and never throws; removes the job on 404', async () => {
-    const item = await seed();
-    runItem.mockRejectedValueOnce(new Error('boom'));
+  it('a failed enqueue keeps nextRunAt and logs the error (reconciliation recovers the tick)', async () => {
+    const past = new Date(Date.now() - 60_000);
+    const { item } = await seedItem({ nextRunAt: past });
+    enqueue.mockRejectedValueOnce(new Error('Redis indisponível'));
     scheduler.upsert(spec(item.id));
     await scheduler.getJob(item.id)!.execute();
     expect(quiet.error).toHaveBeenCalled();
-
-    runItem.mockRejectedValueOnce(new HttpError(404, 'Item não encontrado'));
-    await scheduler.getJob(item.id)!.execute();
-    expect(scheduler.has(item.id)).toBe(false);
+    expect((await read(item.id)).nextRunAt!.getTime()).toBe(past.getTime());
+    expect(scheduler.has(item.id)).toBe(true);
   });
 
   it('a stale job (replaced by upsert while running) does not overwrite nextRunAt', async () => {
-    const item = await seed();
-    let finishRun!: () => void;
-    runItem.mockReturnValueOnce(new Promise<void>((r) => (finishRun = r)));
+    const { item } = await seedItem();
+    let finish!: () => void;
+    enqueue.mockReturnValueOnce(new Promise<void>((r) => (finish = r)));
     scheduler.upsert(spec(item.id));
     const running = scheduler.getJob(item.id)!.execute();
-    await vi.waitFor(() => expect(runItem).toHaveBeenCalled());
-
+    await vi.waitFor(() => expect(enqueue).toHaveBeenCalled());
     scheduler.upsert(spec(item.id, { cronExpression: '0 9 * * *' })); // PATCH replaces the job
-    await prisma.monitoredItem.update({ where: { id: item.id }, data: { nextRunAt: null } });
-    finishRun();
+    finish();
     await running;
-    const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
-    expect(row.nextRunAt).toBeNull();
+    expect((await read(item.id)).nextRunAt).toBeNull();
   });
 
-  it('a tick whose URL fails the SSRF pre-check records ERROR runs and keeps the job', async () => {
-    const item = await seed();
-    const runner = createRunner({
-      client: createPsiClient({ timeoutMs: 1000, logger: { warn() {} } }),
-      maxConcurrency: 1,
-      lookup: async () => [{ address: '192.168.1.5', family: 4 }],
-    });
-    const real = createScheduler({ runItem: runner.runItem, logger: quiet });
-    try {
-      real.upsert(spec(item.id));
-      await real.getJob(item.id)!.execute();
-      const runs = await prisma.pagespeedRun.findMany({ where: { itemId: item.id } });
-      expect(runs).toHaveLength(2);
-      expect(runs.every((r) => r.status === 'ERROR' && r.triggerType === 'CRON')).toBe(true);
-      const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
-      expect(row.lastStatus).toBe('ERROR');
-      expect(row.nextRunAt).not.toBeNull();
-      expect(quiet.error).not.toHaveBeenCalled();
-      expect(real.has(item.id)).toBe(true);
-    } finally {
-      real.stopAll();
-    }
+  it('start schedules active items, fills a null nextRunAt and keeps a past one', async () => {
+    const fresh = (await seedItem()).item;
+    const past = new Date(Date.now() - 3_600_000);
+    const behind = (await seedItem({ nextRunAt: past })).item;
+    const paused = (await seedItem({ isActive: false })).item;
+    await scheduler.start();
+    expect(scheduler.has(fresh.id)).toBe(true);
+    expect(scheduler.has(behind.id)).toBe(true);
+    expect(scheduler.has(paused.id)).toBe(false);
+    expect((await read(fresh.id)).nextRunAt!.getTime()).toBeGreaterThan(Date.now());
+    expect((await read(behind.id)).nextRunAt!.getTime()).toBe(past.getTime());
+    expect(enqueue).not.toHaveBeenCalled();
   });
 });

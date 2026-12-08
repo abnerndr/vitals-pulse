@@ -22,6 +22,7 @@ import { tokenRoutes } from './routes/tokens.js';
 import { usageRoutes } from './routes/usage.js';
 import { userRoutes } from './routes/users.js';
 import { getDefaultRunner, type Runner } from './services/pagespeed/runner.js';
+import type { CollectQueue } from './services/queue/queue.js';
 import type { CronScheduler } from './services/scheduler.js';
 import type { LookupFn } from './lib/ssrf.js';
 
@@ -38,6 +39,8 @@ export interface BuildAppOptions {
   runner?: Runner;
   /** DNS lookup override for the SSRF guard (tests). */
   lookup?: LookupFn;
+  /** PageSpeed collect queue (manual runs, queue counts, /health). Omit in tests that do not need it. */
+  queue?: CollectQueue;
 }
 
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -111,7 +114,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     reply.code(404).send({ error: 'Rota não encontrada' }),
   );
 
-  await app.register(healthRoutes);
+  await app.register(healthRoutes, { queue: opts.queue });
   await app.register(authRoutes, { loginRateLimitMax: opts.loginRateLimitMax ?? 10 });
   await app.register(userRoutes);
   await app.register(invitationRoutes);

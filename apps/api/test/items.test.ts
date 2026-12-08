@@ -7,7 +7,7 @@ import { prisma } from '../src/lib/prisma.js';
 import { resolveReportWindow } from '../src/services/report.js';
 import { createPsiClient } from '../src/services/pagespeed/client.js';
 import { createRunner } from '../src/services/pagespeed/runner.js';
-import { createScheduler, sweepStaleRunning } from '../src/services/scheduler.js';
+import { createScheduler } from '../src/services/scheduler.js';
 import { createUser, loginCookie, resetAll } from './support/helpers.js';
 
 const fixture = readFileSync(new URL('./fixtures/psi-mobile.json', import.meta.url), 'utf8');
@@ -37,7 +37,7 @@ describe('items API', () => {
   let cookie: string;
   let slug: string;
   const scheduler = createScheduler({
-    runItem: (id, o) => runner.runItem(id, o),
+    enqueue: async () => undefined,
     logger: { info: () => undefined, error: () => undefined },
   });
 
@@ -456,37 +456,5 @@ describe('items API', () => {
       expect((await preview('0 8 * * *', 'Mars/Base')).statusCode).toBe(400);
       expect((await call('GET', '/api/cron/preview')).statusCode).toBe(400);
     });
-  });
-});
-
-describe('sweepStaleRunning', () => {
-  beforeEach(resetAll);
-  afterAll(resetAll);
-  it('turns RUNNING items into ERROR and leaves others', async () => {
-    const user = await createUser();
-    const project = await prisma.project.create({
-      data: { name: 'P', slug: 'sw', createdById: user.id, organizationId: user.organizationId },
-    });
-    const mk = (lastStatus: 'RUNNING' | 'SUCCESS') =>
-      prisma.monitoredItem.create({
-        data: {
-          projectId: project.id,
-          label: 'x',
-          url: 'https://example.com',
-          cronExpression: '0 8 * * *',
-          scheduleSummary: 's',
-          lastStatus,
-        },
-      });
-    const a = await mk('RUNNING');
-    const b = await mk('SUCCESS');
-    const before = Date.now();
-    expect(await sweepStaleRunning()).toBe(1);
-    const swept = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: a.id } });
-    expect(swept.lastStatus).toBe('ERROR');
-    expect(swept.lastRunAt!.getTime()).toBeGreaterThanOrEqual(before);
-    const untouched = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: b.id } });
-    expect(untouched.lastStatus).toBe('SUCCESS');
-    expect(untouched.lastRunAt).toBeNull();
   });
 });

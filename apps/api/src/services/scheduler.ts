@@ -1,6 +1,4 @@
-import type { TriggerType } from '@vitalspulse/shared';
 import cron, { type ScheduledTask } from 'node-cron';
-import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { nextRuns } from './schedule-summary.js';
 
@@ -12,13 +10,17 @@ export interface SchedulableItem {
 }
 
 export interface SchedulerDeps {
-  runItem: (itemId: string, opts: { trigger: TriggerType }) => Promise<unknown>;
+  /** Queues the collection of one tick (the queue dedupes the same tick). */
+  enqueue: (itemId: string, scheduledFor: Date) => Promise<void>;
   logger?: { info: (msg: string) => void; error: (msg: string) => void };
 }
 
-/** In-process cron registry: one node-cron job per active monitored item. */
+/**
+ * In-process cron registry: one node-cron job per active monitored item. node-cron is only the
+ * clock: each tick enqueues a collection; the queue worker runs it.
+ */
 export interface CronScheduler {
-  /** Loads every active item from the database and schedules it. */
+  /** Loads every active item and schedules it (a past nextRunAt is kept for reconciliation). */
   start(): Promise<void>;
   /** (Re)schedules an active item, or removes its job when inactive. */
   upsert(item: SchedulableItem): void;
@@ -49,23 +51,22 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
     });
   }
 
-  async function fire(item: SchedulableItem, job: () => ScheduledTask | undefined): Promise<void> {
+  async function fire(
+    item: SchedulableItem,
+    date: Date,
+    job: () => ScheduledTask | undefined,
+  ): Promise<void> {
     // A PATCH may have replaced this job while it was running: only the current job may touch state.
     const isCurrent = () => jobs.get(item.id) === job();
+    const tick = new Date(Math.floor(date.getTime() / 60_000) * 60_000);
     try {
-      await deps.runItem(item.id, { trigger: 'CRON' });
+      await deps.enqueue(item.id, tick);
     } catch (err) {
-      if (err instanceof HttpError && err.statusCode === 409) {
-        logger.info(`cron: item ${item.id} already running, skipping this tick`);
-      } else if (err instanceof HttpError && err.statusCode === 404) {
-        logger.info(`cron: item ${item.id} no longer exists, removing its job`);
-        if (isCurrent()) remove(item.id);
-        return;
-      } else {
-        logger.error(
-          `cron: run failed for item ${item.id}: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
+      // nextRunAt stays in the past: the reconciliation enqueues this tick once the queue is back.
+      logger.error(
+        `cron: could not enqueue item ${item.id} (tick ${tick.toISOString()}): ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return;
     }
     try {
       if (isCurrent()) await refreshNextRunAt(item);
@@ -82,7 +83,7 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
     const snapshot = { ...item };
     const job: ScheduledTask = cron.schedule(
       snapshot.cronExpression,
-      () => fire(snapshot, () => job),
+      (ctx) => fire(snapshot, ctx.date, () => job),
       {
         timezone: snapshot.timezone,
         name: `item:${snapshot.id}`,
@@ -95,12 +96,20 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
     async start() {
       const items = await prisma.monitoredItem.findMany({
         where: { isActive: true },
-        select: { id: true, cronExpression: true, timezone: true, isActive: true },
+        select: {
+          id: true,
+          cronExpression: true,
+          timezone: true,
+          isActive: true,
+          nextRunAt: true,
+        },
       });
-      for (const item of items) {
+      const now = Date.now();
+      for (const { nextRunAt, ...item } of items) {
         try {
           upsert(item);
-          await refreshNextRunAt(item);
+          // A past nextRunAt marks ticks missed while the process was down: keep it for reconcile.
+          if (!nextRunAt || nextRunAt.getTime() >= now) await refreshNextRunAt(item);
         } catch (err) {
           logger.error(
             `cron: could not schedule item ${item.id}: ${err instanceof Error ? err.message : String(err)}`,
@@ -120,14 +129,4 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
       return jobs.size;
     },
   };
-}
-
-/** In-memory run locks are lost on restart: items left RUNNING by a previous process become ERROR. */
-export async function sweepStaleRunning(): Promise<number> {
-  const { count } = await prisma.monitoredItem.updateMany({
-    where: { lastStatus: 'RUNNING' },
-    // lastRunAt moves too, so open pages (which wait for it to change) see the run as finished.
-    data: { lastStatus: 'ERROR', lastRunAt: new Date() },
-  });
-  return count;
 }
