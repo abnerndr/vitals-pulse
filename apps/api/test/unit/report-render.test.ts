@@ -95,6 +95,31 @@ describe('renderMetricsReport', () => {
     expect(html).not.toContain('performance média 65');
   });
 
+  it('the field INP average never mixes URL scope, origin scope and runs without scope', () => {
+    const mixed = renderMetricsReport(
+      report([
+        run({ fieldScope: 'URL', fieldInpMs: 100 }),
+        run({ fieldScope: 'ORIGIN', fieldInpMs: 900 }),
+        run({ fieldScope: null, fieldInpMs: 500 }),
+      ]),
+    );
+    expect(mixed).toContain('INP médio (usuários reais, Esta URL) 100 ms');
+
+    // No URL-scope run: origin data, each origin counted once (a redirect may change the origin).
+    const originOnly = renderMetricsReport(
+      report([
+        run({ fieldScope: 'ORIGIN', fieldInpMs: 900 }),
+        run({ fieldScope: 'ORIGIN', fieldInpMs: 700 }),
+        run({ fieldScope: 'ORIGIN', fieldInpMs: 100, analyzedUrl: 'https://www.example.org/' }),
+        run({ fieldScope: null, fieldInpMs: 5000 }),
+      ]),
+    );
+    expect(originOnly).toContain('INP médio (usuários reais, Origem) 450 ms');
+
+    const none = renderMetricsReport(report([run({ fieldScope: null, fieldInpMs: 500 })]));
+    expect(none).toContain('INP médio (usuários reais) —');
+  });
+
   it('single-sample and older runs show no range', () => {
     const html = renderMetricsReport(report([run({ sampleCount: 1, samples: null })]));
     expect(html).not.toContain('–');

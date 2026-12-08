@@ -308,13 +308,40 @@ function scopeText(scope: FieldScope | null): string {
 
 const STRATEGY_TEXT = { MOBILE: 'Mobile', DESKTOP: 'Desktop' } as const;
 
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin.toLowerCase();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Field INP average with the overview's rule: URL-scope runs if any, else origin-scope runs with
+ * each origin counted once; runs without scope (older ones) never count.
+ */
+function fieldInpText(runs: ReportRun[], itemUrl: string): string {
+  const url = runs.filter((r) => r.fieldScope === 'URL');
+  if (url.length > 0) {
+    return `INP médio (usuários reais, Esta URL) ${avgMs(url.map((r) => r.fieldInpMs))}`;
+  }
+  const byOrigin = new Map<string, Array<number | null>>();
+  for (const r of runs) {
+    if (r.fieldScope !== 'ORIGIN') continue;
+    const origin = originOf(r.analyzedUrl ?? itemUrl);
+    byOrigin.set(origin, [...(byOrigin.get(origin) ?? []), r.fieldInpMs]);
+  }
+  if (byOrigin.size === 0) return 'INP médio (usuários reais) —';
+  return `INP médio (usuários reais, Origem) ${avgMs([...byOrigin.values()].map(mean))}`;
+}
+
 /** One line per strategy: lab and field averages are never mixed across Mobile and Desktop. */
-function strategySummary(ok: ReportRun[]): string {
+function strategySummary(ok: ReportRun[], itemUrl: string): string {
   return (['MOBILE', 'DESKTOP'] as const)
     .map((strategy) => {
       const runs = ok.filter((r) => r.strategy === strategy);
       if (runs.length === 0) return null;
-      return `${STRATEGY_TEXT[strategy]}: performance média ${avg(runs.map((r) => r.performanceScore))} · LCP médio (laboratório) ${avgMs(runs.map((r) => r.lcpMs))} · INP médio (usuários reais) ${avgMs(runs.map((r) => r.fieldInpMs))}`;
+      return `${STRATEGY_TEXT[strategy]}: performance média ${avg(runs.map((r) => r.performanceScore))} · LCP médio (laboratório) ${avgMs(runs.map((r) => r.lcpMs))} · ${fieldInpText(runs, itemUrl)}`;
     })
     .filter((line): line is string => line !== null)
     .map((line) => `<br>${esc(line)}`)
@@ -387,7 +414,7 @@ export function renderMetricsReport(report: MetricsReport): string {
       const body =
         item.runs.length === 0
           ? '<p>Nenhuma execução neste período.</p>'
-          : `<p class="summary">Execuções: ${item.runs.length} · Sucesso: ${ok.length}${strategySummary(ok)}</p>
+          : `<p class="summary">Execuções: ${item.runs.length} · Sucesso: ${ok.length}${strategySummary(ok, item.url)}</p>
             <table>
               <thead><tr>
                 <th colspan="8"></th>
