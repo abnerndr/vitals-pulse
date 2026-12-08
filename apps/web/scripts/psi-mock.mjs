@@ -1,14 +1,24 @@
 // Tiny local stand-in for Google PageSpeed Insights (used by e2e/run.mjs and smoke-t13). Answers
-// every request with apps/api/test/fixtures/psi-mobile.json after PSI_MOCK_DELAY_MS (default 2000).
+// every request with apps/api/test/fixtures/psi-mobile.json after PSI_MOCK_DELAY_MS (default 2000),
+// stamped with a fresh lighthouseResult.fetchTime like a real analysis, so every sample is a distinct
+// answer for the API's cached-answer check and the history shows Google's analysis time.
 // Standalone: node scripts/psi-mock.mjs  (PORT default 4010); point the API at it with
 //   PSI_API_BASE_URL=http://localhost:4010/psi
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const body = readFileSync(
-  fileURLToPath(new URL('../../api/test/fixtures/psi-mobile.json', import.meta.url)),
+const fixture = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../../api/test/fixtures/psi-mobile.json', import.meta.url)),
+    'utf8',
+  ),
 );
+const freshBody = () =>
+  JSON.stringify({
+    ...fixture,
+    lighthouseResult: { ...fixture.lighthouseResult, fetchTime: new Date().toISOString() },
+  });
 
 /** Starts the mock; resolves with `{ close(), requests }` once it listens. */
 export function startPsiMock({ port = 4010, delay = 2000, quiet = false } = {}) {
@@ -18,7 +28,7 @@ export function startPsiMock({ port = 4010, delay = 2000, quiet = false } = {}) 
     if (!quiet) console.log(`psi-mock ${req.method} ${req.url?.slice(0, 120)}`);
     setTimeout(() => {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(body);
+      res.end(freshBody());
     }, delay);
   });
   return new Promise((resolve, reject) => {

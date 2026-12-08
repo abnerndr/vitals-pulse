@@ -34,6 +34,12 @@ export function formatMs(ms: number | null | undefined): string {
   return `${Math.round(ms)} ms`;
 }
 
+/** Score range of a run's samples: { min: 58, max: 67 } -> "58–67"; null (one sample, older run) -> "—". */
+export function formatScoreRange(range: { min: number; max: number } | null | undefined): string {
+  if (!range) return '—';
+  return `${Math.round(range.min)}–${Math.round(range.max)}`;
+}
+
 /** CLS is unitless: 2 to 3 decimals (0.1 -> "0,10", 0.0453 -> "0,045"). */
 export function formatCls(value: number | null | undefined): string {
   if (value == null) return '—';

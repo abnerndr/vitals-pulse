@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   CircleSlash,
+  Clock,
   ExternalLink,
   History,
   Link2,
@@ -44,7 +45,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useNow } from '@/hooks/use-now';
 import { normalizeError } from '@/lib/api';
-import { formatDateTimeInZone, formatRelative } from '@/lib/format';
+import { formatDateTimeInZone, formatRelative, formatScoreRange } from '@/lib/format';
 import { useDeleteItem, usePendingToggles, useRunItem, useToggleItem } from '@/lib/queries/items';
 import { useProjectItems } from '@/lib/queries/projects';
 import { cn } from '@/lib/utils';
@@ -188,7 +189,7 @@ export function ItemsTab({ slug, openNew = false, onNewHandled }: ItemsTabProps)
                     <TableCell>
                       <div className="space-y-1.5">
                         <div className="flex items-center gap-2">
-                          <StatusBadge status={item.lastStatus} />
+                          <StatusBadge status={item.lastStatus} queuedCount={item.queuedCount} />
                           {item.lastRunAt ? (
                             <span className="text-muted-foreground text-xs">
                               {formatRelative(item.lastRunAt, now)}
@@ -233,7 +234,7 @@ export function ItemsTab({ slug, openNew = false, onNewHandled }: ItemsTabProps)
                   <div>
                     <p className="text-muted-foreground mb-1 text-xs">Última coleta</p>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <StatusBadge status={item.lastStatus} />
+                      <StatusBadge status={item.lastStatus} queuedCount={item.queuedCount} />
                       {item.lastRunAt ? (
                         <span className="text-muted-foreground text-xs">
                           {formatRelative(item.lastRunAt, now)}
@@ -321,11 +322,32 @@ function NextRun({ item, now }: { item: ItemWithRuns; now: number }) {
   );
 }
 
-function StatusBadge({ status }: { status: ItemWithRuns['lastStatus'] }) {
+function StatusBadge({
+  status,
+  queuedCount,
+}: {
+  status: ItemWithRuns['lastStatus'];
+  queuedCount: number;
+}) {
   if (status === 'RUNNING') {
     return (
       <Badge variant="secondary" data-testid="item-status" data-status="RUNNING" role="status">
         <Loader2 className="animate-spin" aria-hidden /> Executando
+        {queuedCount > 0 ? ` · +${queuedCount} na fila` : null}
+      </Badge>
+    );
+  }
+  if (status === 'QUEUED') {
+    return (
+      <Badge
+        variant="secondary"
+        data-testid="item-status"
+        data-status="QUEUED"
+        role="status"
+        title="Aguardando a vez: o site é analisado uma coleta por vez"
+      >
+        <Clock aria-hidden /> Na fila
+        {queuedCount > 1 ? ` · ${queuedCount}` : null}
       </Badge>
     );
   }
@@ -365,21 +387,48 @@ function StatusBadge({ status }: { status: ItemWithRuns['lastStatus'] }) {
   );
 }
 
+/** Latest score of one strategy, with the sample range when the run took several samples. */
+function StrategyScore({
+  label,
+  run,
+  testId,
+}: {
+  label: string;
+  run: ItemWithRuns['latestRuns']['MOBILE'];
+  testId: string;
+}) {
+  const range = run && run.sampleCount > 1 ? run.performanceRange : null;
+  return (
+    <span className="flex items-center gap-1 text-xs" data-testid={testId}>
+      <span className="text-muted-foreground">{label}</span>
+      <ScoreBadge score={run?.performanceScore} />
+      {range && run ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              className="text-muted-foreground font-mono tabular-nums"
+              data-testid="score-range"
+              tabIndex={0}
+            >
+              {formatScoreRange(range)}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>Mediana de {run.sampleCount} execuções</TooltipContent>
+        </Tooltip>
+      ) : null}
+    </span>
+  );
+}
+
 function Scores({ item }: { item: ItemWithRuns }) {
   const show = (s: 'MOBILE' | 'DESKTOP') => item.strategy === 'BOTH' || item.strategy === s;
   return (
     <div className="flex items-center gap-3" data-testid="item-scores">
       {show('MOBILE') ? (
-        <span className="flex items-center gap-1 text-xs" data-testid="score-mobile">
-          <span className="text-muted-foreground">Mobile</span>
-          <ScoreBadge score={item.latestRuns.MOBILE?.performanceScore} />
-        </span>
+        <StrategyScore label="Mobile" run={item.latestRuns.MOBILE} testId="score-mobile" />
       ) : null}
       {show('DESKTOP') ? (
-        <span className="flex items-center gap-1 text-xs" data-testid="score-desktop">
-          <span className="text-muted-foreground">Desktop</span>
-          <ScoreBadge score={item.latestRuns.DESKTOP?.performanceScore} />
-        </span>
+        <StrategyScore label="Desktop" run={item.latestRuns.DESKTOP} testId="score-desktop" />
       ) : null}
     </div>
   );

@@ -51,6 +51,10 @@ export function useCreateProject() {
 
 export const ITEMS_POLL_MS = 3000;
 
+/** A collection is still to come for this item: waiting in the queue or running now. */
+export const isInFlight = (status: ItemWithRuns['lastStatus']) =>
+  status === 'QUEUED' || status === 'RUNNING';
+
 export const projectKey = (slug: string) => ['project', slug] as const;
 export const projectItemsKey = (slug: string) => [...projectKey(slug), 'items'] as const;
 export const projectMetricsKey = (slug: string, filters: ProjectFilters) =>
@@ -64,9 +68,9 @@ export function useProjectItems(slug: string, enabled = true) {
     queryFn: async () =>
       (await api.get<{ items: ItemWithRuns[] }>(`/api/projects/${encodeURIComponent(slug)}/items`))
         .data.items,
-    // Short polling only while some run is in flight (manual or cron); idle otherwise.
+    // Short polling only while some collection is queued or running (manual or cron); idle otherwise.
     refetchInterval: (query) =>
-      query.state.data?.some((i) => i.lastStatus === 'RUNNING') ? ITEMS_POLL_MS : false,
+      query.state.data?.some((i) => isInFlight(i.lastStatus)) ? ITEMS_POLL_MS : false,
   });
 }
 

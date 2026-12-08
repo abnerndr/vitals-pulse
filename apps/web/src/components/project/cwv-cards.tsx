@@ -1,19 +1,15 @@
 import type { ReactNode } from 'react';
-import {
-  CWV_THRESHOLDS,
-  LAB_THRESHOLDS,
-  cwvStatus,
-  labStatus,
-  type CwvStatus,
-  type FieldAverages,
-  type FieldDelta,
-  type MetricsAverages,
-  type WebVital,
+import type {
+  CwvStatus,
+  FieldAverages,
+  FieldDelta,
+  FieldScope,
+  MetricsAverages,
 } from '@vitalspulse/shared';
 import { Badge } from '@/components/ui/badge';
-import { formatCls, formatMs } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { Delta, roundCls, roundMs } from './delta';
+import { buildFieldCards, buildLabCards, scopeLabel, type CardSpec } from './cwv-card-specs';
+import { Delta } from './delta';
 
 const STATUS_LABEL: Record<CwvStatus, string> = {
   good: 'Bom',
@@ -25,74 +21,6 @@ const STATUS_CLASS: Record<CwvStatus, string> = {
   'needs-improvement': 'bg-score-average/15 text-score-average',
   poor: 'bg-score-poor/15 text-score-poor',
 };
-
-interface CardSpec {
-  id: string;
-  title: string;
-  hint?: string;
-  value: number | null;
-  delta: number | null;
-  status: CwvStatus | null;
-  format: (v: number | null) => string;
-  round: (v: number) => number;
-  good: number;
-  poor: number;
-}
-
-function spec(
-  metric: WebVital,
-  avg: FieldAverages,
-  delta: FieldDelta,
-  title = metric as string,
-  hint?: string,
-): CardSpec {
-  const t = CWV_THRESHOLDS[metric];
-  const value = avg[t.key];
-  const isCls = metric === 'CLS';
-  return {
-    id: metric.toLowerCase(),
-    title,
-    ...(hint ? { hint } : {}),
-    value,
-    delta: delta[t.key],
-    status: cwvStatus(metric, value),
-    format: isCls ? formatCls : formatMs,
-    round: isCls ? roundCls : roundMs,
-    good: t.good,
-    poor: t.poor,
-  };
-}
-
-/** Field (CrUX) LCP, INP (TBT lab proxy when CrUX INP is null), CLS, FCP, TTFB. */
-export function buildCwvCards(
-  avg: FieldAverages,
-  delta: FieldDelta,
-  lab: MetricsAverages,
-  labDelta: MetricsAverages,
-): CardSpec[] {
-  const inp: CardSpec =
-    avg.inpMs == null && lab.tbtMs != null
-      ? {
-          id: 'tbt',
-          title: 'TBT (lab)',
-          hint: 'Proxy de laboratório: sem INP de campo (CrUX)',
-          value: lab.tbtMs,
-          delta: labDelta.tbtMs,
-          status: labStatus('TBT', lab.tbtMs),
-          format: formatMs,
-          round: roundMs,
-          good: LAB_THRESHOLDS.TBT.good,
-          poor: LAB_THRESHOLDS.TBT.poor,
-        }
-      : spec('INP', avg, delta);
-  return [
-    spec('LCP', avg, delta),
-    inp,
-    spec('CLS', avg, delta),
-    spec('FCP', avg, delta),
-    spec('TTFB', avg, delta),
-  ];
-}
 
 function CwvCard({ card }: { card: CardSpec }) {
   return (
@@ -126,29 +54,34 @@ function CwvCard({ card }: { card: CardSpec }) {
           formatAbs={card.format}
         />
       </div>
-      {card.hint ? <p className="text-muted-foreground text-xs">{card.hint}</p> : null}
     </div>
   );
 }
 
-export function CwvCards({
-  current,
-  delta,
-  lab,
-  labDelta,
+function CardsSection({
+  id,
+  title,
+  hint,
+  badge,
+  cards,
 }: {
-  current: FieldAverages;
-  delta: FieldDelta;
-  lab: MetricsAverages;
-  labDelta: MetricsAverages;
-}): ReactNode {
+  id: string;
+  title: string;
+  hint: string;
+  badge?: ReactNode;
+  cards: CardSpec[];
+}) {
   return (
-    <section aria-labelledby="cwv-heading" className="space-y-3">
-      <h2 id="cwv-heading" className="text-base font-semibold tracking-tight">
-        Core Web Vitals
-      </h2>
+    <section aria-labelledby={`${id}-heading`} data-testid={`${id}-section`} className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id={`${id}-heading`} className="text-base font-semibold tracking-tight">
+          {title}
+        </h2>
+        {badge}
+        <p className="text-muted-foreground w-full text-xs">{hint}</p>
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {buildCwvCards(current, delta, lab, labDelta).map((card) => (
+        {cards.map((card) => (
           <CwvCard key={card.id} card={card} />
         ))}
       </div>
@@ -156,15 +89,63 @@ export function CwvCards({
   );
 }
 
+/** Lighthouse (lab) averages of the selected strategy: LCP, TBT, CLS, FCP, Speed Index. */
+export function LabCards({ current, delta }: { current: MetricsAverages; delta: MetricsAverages }) {
+  return (
+    <CardsSection
+      id="lab"
+      title="Laboratório (Lighthouse)"
+      hint="Simulação do Google em um dispositivo de referência, como as notas acima."
+      cards={buildLabCards(current, delta)}
+    />
+  );
+}
+
+function ScopeBadge({ scope }: { scope: FieldScope | null }) {
+  const label = scopeLabel(scope);
+  return (
+    <Badge
+      variant="secondary"
+      data-testid="field-scope"
+      data-scope={scope ?? 'none'}
+      className={cn('border-0', !label && 'text-muted-foreground')}
+      title={
+        scope === 'ORIGIN'
+          ? 'Sem dados suficientes desta URL no CrUX: valores do site inteiro (origem)'
+          : undefined
+      }
+    >
+      {label ?? 'Sem dados de campo'}
+    </Badge>
+  );
+}
+
+/** Real-user (CrUX, 28 days) averages: Core Web Vitals as Google defines them. */
+export function FieldCards({ current, delta }: { current: FieldAverages; delta: FieldDelta }) {
+  return (
+    <CardsSection
+      id="field"
+      title="Usuários reais (CrUX, 28 dias)"
+      hint="Core Web Vitals de visitantes reais no Chrome, como na seção de campo do PageSpeed."
+      badge={<ScopeBadge scope={current.scope} />}
+      cards={buildFieldCards(current, delta)}
+    />
+  );
+}
+
 export function CwvCardsSkeleton() {
   return (
-    <div className="space-y-3">
-      <div className="bg-muted h-5 w-36 animate-pulse rounded" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="bg-muted h-28 animate-pulse rounded-xl" />
-        ))}
-      </div>
-    </div>
+    <>
+      {[0, 1].map((section) => (
+        <div key={section} className="space-y-3">
+          <div className="bg-muted h-5 w-36 animate-pulse rounded" />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            {Array.from({ length: 5 }, (_, i) => (
+              <div key={i} className="bg-muted h-28 animate-pulse rounded-xl" />
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
   );
 }

@@ -1,17 +1,18 @@
 import {
   isoDateOnlySchema,
-  metricsStrategySchema,
   periodFilterSchema,
   periodSchema,
-  type MetricsStrategy,
+  scoreStrategySchema,
   type Period,
+  type ScoreStrategy,
 } from '@vitalspulse/shared';
 
 export const PROJECT_TABS = ['overview', 'items'] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
 export const DEFAULT_PERIOD: Period = '30d';
-export const DEFAULT_STRATEGY: MetricsStrategy = 'all';
+/** Scores are per strategy, as in PageSpeed: Mobile by default, never both averaged together. */
+export const DEFAULT_STRATEGY: ScoreStrategy = 'mobile';
 export const DEFAULT_TAB: ProjectTab = 'overview';
 
 /** Filters sent to GET /api/projects/:slug/metrics (also the React Query key part). */
@@ -20,7 +21,7 @@ export interface ProjectFilters {
   /** YYYY-MM-DD, only when period is custom. */
   startDate?: string;
   endDate?: string;
-  strategy: MetricsStrategy;
+  strategy: ScoreStrategy;
   itemId?: string;
 }
 
@@ -55,7 +56,8 @@ export function parseProjectParams(get: (key: string) => string | null): Project
       period = DEFAULT_PERIOD;
     }
   }
-  const strategy = metricsStrategySchema.safeParse(get('strategy'));
+  // Old links with ?strategy=all (or garbage) fall back to Mobile.
+  const strategy = scoreStrategySchema.safeParse(get('strategy'));
   const item = get('item')?.trim();
   const tab = get('tab');
   return {
@@ -128,8 +130,18 @@ export const PERIOD_OPTIONS: { value: Exclude<Period, 'custom'>; label: string }
   { value: '365d', label: '12 meses' },
 ];
 
-export const STRATEGY_OPTIONS: { value: MetricsStrategy; label: string }[] = [
-  { value: 'all', label: 'Ambos' },
+export const STRATEGY_OPTIONS: { value: ScoreStrategy; label: string }[] = [
   { value: 'mobile', label: 'Mobile' },
   { value: 'desktop', label: 'Desktop' },
 ];
+
+/** Legend of the score gauges: "Média de 12 coletas · Mobile · 30 dias". */
+export function gaugesCaption(runsCount: number, strategy: ScoreStrategy, period: Period): string {
+  const runs = `${runsCount} ${runsCount === 1 ? 'coleta' : 'coletas'}`;
+  const strategyLabel = STRATEGY_OPTIONS.find((o) => o.value === strategy)?.label ?? strategy;
+  const periodLabel =
+    period === 'custom'
+      ? 'período personalizado'
+      : (PERIOD_OPTIONS.find((o) => o.value === period)?.label ?? period);
+  return `Média de ${runs} · ${strategyLabel} · ${periodLabel}`;
+}
