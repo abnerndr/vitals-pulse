@@ -76,3 +76,28 @@ export async function loginCookie(
   if (!cookie) throw new Error('no session cookie');
   return `vp_session=${cookie.value}`;
 }
+
+/** A user, a project and one monitored item (BOTH strategies by default). */
+export async function seedItem(overrides: Record<string, unknown> = {}) {
+  const user = await createUser();
+  const project = await prisma.project.create({
+    data: {
+      name: 'P',
+      slug: `p-${Math.random().toString(36).slice(2)}`,
+      createdById: user.id,
+      organizationId: user.organizationId,
+    },
+  });
+  const item = await prisma.monitoredItem.create({
+    data: {
+      projectId: project.id,
+      label: 'Home',
+      url: 'https://example.com/',
+      strategy: 'BOTH',
+      cronExpression: '0 8 * * *',
+      scheduleSummary: 'Todo dia às 08:00',
+      ...overrides,
+    },
+  });
+  return { user, project, item };
+}
