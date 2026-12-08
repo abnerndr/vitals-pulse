@@ -20,7 +20,9 @@ acompanha notas e CWV em dashboards com filtros de período e consulta o histór
 Monorepo pnpm com três pacotes. A **API é um único processo Node** que serve, ao mesmo tempo, a API HTTP
 (Fastify), o endpoint MCP (`/mcp`), o relógio dos agendamentos (`node-cron`) e o worker da fila de coletas.
 Cada tick de cron só enfileira a coleta numa fila durável no **Redis** (BullMQ). O worker roda no máximo 1
-coleta por site por vez e sites diferentes em paralelo (`PSI_MAX_CONCURRENCY`). Nenhum tick é pulado: uma
+coleta por site por vez e sites diferentes em paralelo (`PSI_MAX_CONCURRENCY`). As coletas de um mesmo site
+entram numa fila própria: "Rodar agora" passa à frente, depois os ticks do mais antigo ao mais novo, e quem
+termina entrega o site ao próximo na hora. Nenhum tick é pulado: uma
 reconciliação (no boot e a cada 5 minutos) enfileira os ticks perdidos durante um deploy ou uma queda do Redis.
 Cada coleta faz `PSI_SAMPLES_PER_RUN` execuções do PageSpeed por estratégia e grava a mediana inteira.
 

@@ -22,6 +22,7 @@ const logger = {
 const queue = createCollectQueue({ redis: createRedisConnection(env.REDIS_URL) });
 const processor = createCollectProcessor({
   redis: queue.redis,
+  queue: queue.queue,
   queueName: queue.name,
   collector: createCollector({
     client: createPsiClient({

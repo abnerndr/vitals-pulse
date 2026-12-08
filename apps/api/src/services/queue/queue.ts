@@ -29,6 +29,8 @@ export const pendingKey = (queueName: string, itemId: string) => `${queueName}:p
 export const manualKey = (queueName: string, itemId: string) => `${queueName}:manual:${itemId}`;
 /** Lock held by the job collecting a site (`hostname:port`): 1 collection per site at a time. */
 export const hostLockKey = (queueName: string, host: string) => `${queueName}:host:${host}`;
+/** Jobs waiting for a site, in turn order (manual first, then oldest tick): see `takeHostTurn`. */
+export const hostLineKey = (queueName: string, host: string) => `${queueName}:line:${host}`;
 export const pendingScore = (data: CollectJobData) =>
   data.scheduledFor ? Date.parse(data.scheduledFor) : 0;
 

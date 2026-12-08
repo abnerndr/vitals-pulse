@@ -1,5 +1,5 @@
 import type { RunStrategy } from '@vitalspulse/shared';
-import { DelayedError, type Job } from 'bullmq';
+import { DelayedError, type Job, type Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { HttpError } from '../../lib/http-error.js';
 import { prisma } from '../../lib/prisma.js';
@@ -13,8 +13,15 @@ import {
   type RunContext,
 } from '../pagespeed/persist.js';
 import { settleItemStatus } from './item-status.js';
-import { acquireLock, deleteIfEquals, extendLock, releaseLock } from './locks.js';
-import { hostLockKey, manualKey, pendingKey, pendingScore, type CollectJobData } from './queue.js';
+import { deleteIfEquals, extendLock, hostLineScore, releaseLock, takeHostTurn } from './locks.js';
+import {
+  hostLineKey,
+  hostLockKey,
+  manualKey,
+  pendingKey,
+  pendingScore,
+  type CollectJobData,
+} from './queue.js';
 
 export interface ProcessorLogger {
   info(m: string): void;
@@ -24,6 +31,8 @@ export interface ProcessorLogger {
 
 export interface ProcessorDeps {
   redis: Redis;
+  /** The collect queue (job states of the site line, hand-off of the site on release). */
+  queue: Queue<CollectJobData>;
   queueName: string;
   collector: Collector;
   lookup?: LookupFn;
@@ -60,6 +69,38 @@ export function createCollectProcessor(deps: ProcessorDeps) {
     throw new DelayedError();
   }
 
+  /** Runs a delayed job now (no-op for a job in any other state). */
+  async function wake(jobId: string): Promise<void> {
+    const next = await deps.queue.getJob(jobId);
+    await next?.promote().catch(() => undefined);
+  }
+
+  /**
+   * Waits in the site line and takes the host lock when first ('taken'), or reports 'first' (site
+   * busy, its holder hands it over on release) or 'behind'. A head whose job already left the queue
+   * is dropped; a sleeping head is woken when the site is free (its holder died).
+   */
+  async function takeTurn(
+    job: Job<CollectJobData>,
+    lockKey: string,
+    lineKey: string,
+  ): Promise<'taken' | 'first' | 'behind'> {
+    const score = hostLineScore(job.data, job.timestamp);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await takeHostTurn(redis, lockKey, lineKey, job.id!, ttl, score);
+      if (res === true) return 'taken';
+      if (res === false) return 'first';
+      const state = await deps.queue.getJobState(res);
+      if (state === 'completed' || state === 'failed' || state === 'unknown') {
+        await redis.zrem(lineKey, res);
+        continue;
+      }
+      if (state === 'delayed' && (await redis.exists(lockKey)) === 0) await wake(res);
+      return 'behind';
+    }
+    return 'behind';
+  }
+
   return async function processCollect(job: Job<CollectJobData>, token?: string): Promise<void> {
     const data = job.data;
     const jobId = job.id!;
@@ -82,14 +123,28 @@ export function createCollectProcessor(deps: ProcessorDeps) {
       return;
     }
 
+    const host = new URL(item.url).host;
+    const lineKey = hostLineKey(queueName, host);
+
     // Per item: only the oldest queued collection (head of the set) runs.
     await redis.zadd(zkey, 'NX', pendingScore(data), jobId);
     const [head] = await redis.zrange(zkey, 0, 0);
-    if (head !== jobId) return postpone(job, token);
+    if (head !== jobId) {
+      // Not this item's turn: never hold a place in the site line meanwhile.
+      await redis.zrem(lineKey, jobId);
+      return postpone(job, token);
+    }
 
-    // Per site: one collection at a time (concurrent load skews the score).
-    const lockKey = hostLockKey(queueName, new URL(item.url).host);
-    if (!(await acquireLock(redis, lockKey, jobId, ttl))) return postpone(job, token);
+    // Per site: one collection at a time (concurrent load skews the score), in line order.
+    const lockKey = hostLockKey(queueName, host);
+    const turn = await takeTurn(job, lockKey, lineKey);
+    if (turn !== 'taken') {
+      await job.moveToDelayed(Date.now() + retryDelay(), token);
+      // First in line, but the holder may have released the site (and failed to wake us) while we
+      // were still active: wake ourselves instead of sleeping through a free site.
+      if (turn === 'first' && (await redis.exists(lockKey)) === 0) await wake(jobId);
+      throw new DelayedError();
+    }
 
     const renew = setInterval(
       () => {
@@ -206,6 +261,11 @@ export function createCollectProcessor(deps: ProcessorDeps) {
       await releaseLock(redis, lockKey, jobId).catch((e: unknown) =>
         logger.warn(`host lock release failed (${lockKey}): ${String(e)}`),
       );
+      // Hand the site to the next in line now, not when its retry delay ends.
+      await redis
+        .zrange(lineKey, 0, 0)
+        .then(([next]) => (next ? wake(next) : undefined))
+        .catch((e: unknown) => logger.warn(`site hand-off failed (${lineKey}): ${String(e)}`));
     }
   };
 }

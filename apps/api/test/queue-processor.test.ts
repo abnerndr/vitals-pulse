@@ -8,6 +8,7 @@ import { acquireLock, releaseLock } from '../src/services/queue/locks.js';
 import { createCollectProcessor, type ProcessorDeps } from '../src/services/queue/processor.js';
 import {
   cronJobId,
+  hostLineKey,
   hostLockKey,
   manualKey,
   pendingKey,
@@ -67,6 +68,7 @@ async function startWorker(
   const { concurrency = 4, samplesPerRun = 3, ...deps } = extra;
   const processor = createCollectProcessor({
     redis: q.redis,
+    queue: q.queue,
     queueName: q.name,
     collector: createCollector({ client, samplesPerRun, sleep: async () => undefined }),
     lookup: publicLookup,
@@ -195,6 +197,35 @@ describe('collect worker', () => {
     const runs = await runsOf(item.id);
     expect(runs.map((r) => r.triggerType)).toEqual(['MANUAL', 'CRON', 'CRON']);
     expect(await q.redis.get(manualKey(q.name, item.id))).toBeNull();
+  });
+
+  it('the site goes to the manual run first, then to the oldest tick, handed off at once', async () => {
+    const at = (url: string) => seedItem({ url: `https://h.test/${url}`, strategy: 'MOBILE' });
+    const x = (await at('x')).item;
+    const a = (await at('a')).item;
+    const b = (await at('b')).item;
+    const { item: c, user } = await at('c');
+    const fake = fakeClient({ delayMs: 1000 });
+    await q.enqueueCron(x.id, new Date('2026-12-08T08:00:00.000Z'));
+    // Long retry delay: only the hand-off on release can make the line move in time.
+    await startWorker(fake.client, { samplesPerRun: 1, lockRetryDelayMs: () => 10_000 });
+    await waitFor(async () => fake.calls.length === 1); // x holds the site
+    await q.enqueueCron(a.id, new Date('2026-12-08T08:00:00.000Z'));
+    await q.enqueueCron(b.id, new Date('2026-12-08T07:45:00.000Z'));
+    await q.enqueueManual(c.id, user.id);
+    await waitFor(async () => (await q.queue.getJobCountByTypes('delayed')) === 3);
+    await waitIdle();
+    expect(fake.calls.map((call) => new URL(call.url).pathname)).toEqual(['/x', '/c', '/b', '/a']);
+  });
+
+  it('a job that left the queue never blocks the line of its site', async () => {
+    const { item } = await seedItem({ strategy: 'MOBILE' });
+    await q.redis.zadd(hostLineKey(q.name, 'example.com'), 0, 'ghost-job');
+    await q.enqueueCron(item.id, new Date('2026-12-08T08:00:00.000Z'));
+    await startWorker(fakeClient().client, { samplesPerRun: 1 });
+    await waitIdle();
+    expect(await runsOf(item.id)).toHaveLength(1);
+    expect(await q.redis.zcard(hostLineKey(q.name, 'example.com'))).toBe(0);
   });
 
   it('a busy host lock delays the job without consuming an attempt', async () => {
