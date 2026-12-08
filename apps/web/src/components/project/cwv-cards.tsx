@@ -5,6 +5,7 @@ import type {
   FieldDelta,
   FieldScope,
   MetricsAverages,
+  RunStrategy,
 } from '@vitalspulse/shared';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -90,13 +91,21 @@ function CardsSection({
 }
 
 /** Lighthouse (lab) averages of the selected strategy: LCP, TBT, CLS, FCP, Speed Index. */
-export function LabCards({ current, delta }: { current: MetricsAverages; delta: MetricsAverages }) {
+export function LabCards({
+  current,
+  delta,
+  strategy,
+}: {
+  current: MetricsAverages;
+  delta: MetricsAverages;
+  strategy: RunStrategy;
+}) {
   return (
     <CardsSection
       id="lab"
       title="Laboratório (Lighthouse)"
       hint="Simulação do Google em um dispositivo de referência, como as notas acima."
-      cards={buildLabCards(current, delta)}
+      cards={buildLabCards(current, delta, strategy)}
     />
   );
 }

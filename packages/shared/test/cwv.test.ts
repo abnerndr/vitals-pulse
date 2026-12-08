@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cwvStatus, cwvSummary, LAB_THRESHOLDS, labStatus } from '../src/cwv.js';
+import { cwvStatus, cwvSummary, LAB_THRESHOLDS, labStatus, labThresholds } from '../src/cwv.js';
 
 describe('cwvStatus', () => {
   it('applies the Google thresholds (inclusive upper bounds)', () => {
@@ -20,17 +20,32 @@ describe('cwvStatus', () => {
     expect(cwvStatus('LCP', null)).toBeNull();
   });
   it('classifies lab metrics with the Lighthouse bands', () => {
-    expect(labStatus('SI', 3400)).toBe('good');
-    expect(labStatus('SI', 3500)).toBe('needs-improvement');
-    expect(labStatus('SI', 5801)).toBe('poor');
-    expect(labStatus('TBT', 200)).toBe('good');
-    expect(labStatus('TBT', 600)).toBe('needs-improvement');
-    expect(labStatus('TBT', 601)).toBe('poor');
-    expect(labStatus('LCP', 4001)).toBe('poor');
-    expect(labStatus('CLS', 0.1)).toBe('good');
-    expect(labStatus('FCP', 1801)).toBe('needs-improvement');
-    expect(labStatus('TBT', null)).toBeNull();
+    expect(labStatus('SI', 3400, 'MOBILE')).toBe('good');
+    expect(labStatus('SI', 3500, 'MOBILE')).toBe('needs-improvement');
+    expect(labStatus('SI', 5801, 'MOBILE')).toBe('poor');
+    expect(labStatus('TBT', 200, 'MOBILE')).toBe('good');
+    expect(labStatus('TBT', 600, 'MOBILE')).toBe('needs-improvement');
+    expect(labStatus('TBT', 601, 'MOBILE')).toBe('poor');
+    expect(labStatus('LCP', 4001, 'MOBILE')).toBe('poor');
+    expect(labStatus('CLS', 0.1, 'MOBILE')).toBe('good');
+    expect(labStatus('FCP', 1801, 'MOBILE')).toBe('needs-improvement');
+    expect(labStatus('TBT', null, 'MOBILE')).toBeNull();
     expect(LAB_THRESHOLDS.SI).toEqual({ key: 'speedIndexMs', good: 3400, poor: 5800 });
+  });
+  it('desktop uses the tighter Lighthouse desktop cut-offs, like the PageSpeed report', () => {
+    expect(labStatus('LCP', 2000, 'MOBILE')).toBe('good');
+    expect(labStatus('LCP', 2000, 'DESKTOP')).toBe('needs-improvement');
+    expect(labStatus('LCP', 1200, 'DESKTOP')).toBe('good');
+    expect(labStatus('LCP', 2401, 'DESKTOP')).toBe('poor');
+    expect(labStatus('FCP', 934, 'DESKTOP')).toBe('good');
+    expect(labStatus('FCP', 1601, 'DESKTOP')).toBe('poor');
+    expect(labStatus('TBT', 151, 'DESKTOP')).toBe('needs-improvement');
+    expect(labStatus('TBT', 351, 'DESKTOP')).toBe('poor');
+    expect(labStatus('SI', 1311, 'DESKTOP')).toBe('good');
+    expect(labStatus('SI', 2301, 'DESKTOP')).toBe('poor');
+    expect(labStatus('CLS', 0.25, 'DESKTOP')).toBe('needs-improvement');
+    expect(labThresholds('DESKTOP').LCP).toEqual({ key: 'lcpMs', good: 1200, poor: 2400 });
+    expect(labThresholds('MOBILE')).toBe(LAB_THRESHOLDS);
   });
 });
 

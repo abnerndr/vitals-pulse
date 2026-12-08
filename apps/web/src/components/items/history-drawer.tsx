@@ -338,13 +338,25 @@ function RunRows({
           <ScoreBadge score={r.seoScore} />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.lcpMs} status={labStatus('LCP', r.lcpMs)} text={formatMs(r.lcpMs)} />
+          <Metric
+            value={r.lcpMs}
+            status={labStatus('LCP', r.lcpMs, r.strategy)}
+            text={formatMs(r.lcpMs)}
+          />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.tbtMs} status={labStatus('TBT', r.tbtMs)} text={formatMs(r.tbtMs)} />
+          <Metric
+            value={r.tbtMs}
+            status={labStatus('TBT', r.tbtMs, r.strategy)}
+            text={formatMs(r.tbtMs)}
+          />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.cls} status={labStatus('CLS', r.cls)} text={formatCls(r.cls)} />
+          <Metric
+            value={r.cls}
+            status={labStatus('CLS', r.cls, r.strategy)}
+            text={formatCls(r.cls)}
+          />
         </td>
         <td className="px-1.5 py-1.5 font-mono text-xs whitespace-nowrap tabular-nums">
           {formatMs(r.durationMs)}
@@ -398,31 +410,31 @@ function RunMeasurements({ run }: { run: RunResponse }) {
           <DetailMetric
             label="LCP"
             value={run.lcpMs}
-            status={labStatus('LCP', run.lcpMs)}
+            status={labStatus('LCP', run.lcpMs, run.strategy)}
             text={formatMs(run.lcpMs)}
           />
           <DetailMetric
             label="TBT"
             value={run.tbtMs}
-            status={labStatus('TBT', run.tbtMs)}
+            status={labStatus('TBT', run.tbtMs, run.strategy)}
             text={formatMs(run.tbtMs)}
           />
           <DetailMetric
             label="CLS"
             value={run.cls}
-            status={labStatus('CLS', run.cls)}
+            status={labStatus('CLS', run.cls, run.strategy)}
             text={formatCls(run.cls)}
           />
           <DetailMetric
             label="FCP"
             value={run.fcpMs}
-            status={labStatus('FCP', run.fcpMs)}
+            status={labStatus('FCP', run.fcpMs, run.strategy)}
             text={formatMs(run.fcpMs)}
           />
           <DetailMetric
             label="Speed Index"
             value={run.speedIndexMs}
-            status={labStatus('SI', run.speedIndexMs)}
+            status={labStatus('SI', run.speedIndexMs, run.strategy)}
             text={formatMs(run.speedIndexMs)}
           />
         </dl>

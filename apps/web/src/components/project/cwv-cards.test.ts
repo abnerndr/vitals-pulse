@@ -26,13 +26,24 @@ const noDelta: FieldDelta = { lcpMs: null, inpMs: null, cls: null, fcpMs: null, 
 
 describe('buildLabCards', () => {
   it('Lighthouse lab cards: LCP, TBT, CLS, FCP and Speed Index with lab bands', () => {
-    const cards = buildLabCards(lab, labDelta);
+    const cards = buildLabCards(lab, labDelta, 'MOBILE');
     expect(cards.map((c) => c.id)).toEqual(['lcp', 'tbt', 'cls', 'fcp', 'si']);
     const by = Object.fromEntries(cards.map((c) => [c.id, c]));
     expect(by.lcp).toMatchObject({ value: 2400, delta: -100, status: 'good' });
     expect(by.tbt).toMatchObject({ value: 700, delta: 50, status: 'poor' });
     expect(by.cls).toMatchObject({ status: 'poor' });
     expect(by.si).toMatchObject({ value: 3500, status: 'needs-improvement', good: 3400 });
+  });
+  it('desktop cards use the Lighthouse desktop bands', () => {
+    const by = Object.fromEntries(buildLabCards(lab, labDelta, 'DESKTOP').map((c) => [c.id, c]));
+    expect(by.lcp).toMatchObject({
+      value: 2400,
+      status: 'needs-improvement',
+      good: 1200,
+      poor: 2400,
+    });
+    expect(by.fcp).toMatchObject({ value: 1500, status: 'needs-improvement', good: 934 });
+    expect(by.si).toMatchObject({ value: 3500, status: 'poor', poor: 2300 });
   });
 });
 

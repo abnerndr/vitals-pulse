@@ -1,14 +1,15 @@
 import {
   CWV_THRESHOLDS,
-  LAB_THRESHOLDS,
   cwvStatus,
   labStatus,
+  labThresholds,
   type CwvStatus,
   type FieldAverages,
   type FieldDelta,
   type FieldScope,
   type LabMetric,
   type MetricsAverages,
+  type RunStrategy,
   type WebVital,
 } from '@vitalspulse/shared';
 import { formatCls, formatMs } from '@/lib/format';
@@ -40,17 +41,22 @@ const FIELD_ORDER: WebVital[] = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB'];
 const formatting = (isCls: boolean) =>
   isCls ? { format: formatCls, round: roundCls } : { format: formatMs, round: roundMs };
 
-/** Lighthouse lab cards (LCP, TBT, CLS, FCP, Speed Index), with the lab bands. */
-export function buildLabCards(lab: MetricsAverages, delta: MetricsAverages): CardSpec[] {
+/** Lighthouse lab cards (LCP, TBT, CLS, FCP, Speed Index), with the lab bands of the strategy. */
+export function buildLabCards(
+  lab: MetricsAverages,
+  delta: MetricsAverages,
+  strategy: RunStrategy,
+): CardSpec[] {
+  const bands = labThresholds(strategy);
   return LAB_ORDER.map((metric) => {
-    const t = LAB_THRESHOLDS[metric];
+    const t = bands[metric];
     const value = lab[t.key];
     return {
       id: metric.toLowerCase(),
       title: LAB_TITLE[metric],
       value,
       delta: delta[t.key],
-      status: labStatus(metric, value),
+      status: labStatus(metric, value, strategy),
       ...formatting(metric === 'CLS'),
       good: t.good,
       poor: t.poor,

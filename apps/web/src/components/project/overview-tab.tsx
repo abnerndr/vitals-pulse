@@ -123,7 +123,11 @@ export function OverviewTab({
               />
             ))}
           </section>
-          <LabCards current={data.current} delta={data.delta} />
+          <LabCards
+            current={data.current}
+            delta={data.delta}
+            strategy={filters.strategy === 'desktop' ? 'DESKTOP' : 'MOBILE'}
+          />
           <FieldCards current={data.field.current} delta={data.field.delta} />
           <div className="grid gap-4 xl:grid-cols-2">
             <div className="min-w-0">

@@ -1,3 +1,4 @@
+import type { RunStrategy } from './enums.js';
 import type { FieldAverages, FieldDelta, MetricsAverages } from './items-metrics.js';
 
 export type WebVital = 'LCP' | 'INP' | 'CLS' | 'FCP' | 'TTFB';
@@ -29,11 +30,16 @@ export function cwvStatus(metric: WebVital, value: number | null): CwvStatus | n
 
 export type LabMetric = 'LCP' | 'CLS' | 'FCP' | 'TBT' | 'SI';
 
-/** Lighthouse lab bands (same cuts as the PageSpeed report); `key` points at the lab averages. */
-export const LAB_THRESHOLDS: Record<
+export type LabThresholds = Record<
   LabMetric,
   { key: keyof MetricsAverages; good: number; poor: number }
-> = {
+>;
+
+/**
+ * Lighthouse mobile lab bands (same cuts as the PageSpeed report: good = score >= 90, poor = score
+ * < 50); `key` points at the lab averages.
+ */
+export const LAB_THRESHOLDS: LabThresholds = {
   LCP: { key: 'lcpMs', good: 2500, poor: 4000 },
   CLS: { key: 'cls', good: 0.1, poor: 0.25 },
   FCP: { key: 'fcpMs', good: 1800, poor: 3000 },
@@ -41,10 +47,27 @@ export const LAB_THRESHOLDS: Record<
   SI: { key: 'speedIndexMs', good: 3400, poor: 5800 },
 };
 
-/** Status of a lab value, same bands logic as the field vitals. */
-export function labStatus(metric: LabMetric, value: number | null): CwvStatus | null {
+/** Lighthouse desktop lab bands: tighter than mobile, as in the PageSpeed desktop report. */
+export const LAB_THRESHOLDS_DESKTOP: LabThresholds = {
+  LCP: { key: 'lcpMs', good: 1200, poor: 2400 },
+  CLS: { key: 'cls', good: 0.1, poor: 0.25 },
+  FCP: { key: 'fcpMs', good: 934, poor: 1600 },
+  TBT: { key: 'tbtMs', good: 150, poor: 350 },
+  SI: { key: 'speedIndexMs', good: 1311, poor: 2300 },
+};
+
+export function labThresholds(strategy: RunStrategy): LabThresholds {
+  return strategy === 'DESKTOP' ? LAB_THRESHOLDS_DESKTOP : LAB_THRESHOLDS;
+}
+
+/** Status of a lab value with the bands of its strategy, same logic as the field vitals. */
+export function labStatus(
+  metric: LabMetric,
+  value: number | null,
+  strategy: RunStrategy,
+): CwvStatus | null {
   if (value === null) return null;
-  const t = LAB_THRESHOLDS[metric];
+  const t = labThresholds(strategy)[metric];
   if (value <= t.good) return 'good';
   if (value <= t.poor) return 'needs-improvement';
   return 'poor';
