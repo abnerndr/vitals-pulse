@@ -1,5 +1,10 @@
 import type { CompareArgs, MetricsAverages } from '@vitalspulse/shared';
-import { averages, AVG_KEYS, resolveRange, type ResolvedRange } from '../../services/metrics.js';
+import {
+  averages,
+  LAB_AVG_KEYS,
+  resolveRange,
+  type ResolvedRange,
+} from '../../services/metrics.js';
 import { assertProjectScope, findProjectItem, ToolError, type McpToolContext } from '../context.js';
 import { HIGHER_IS_BETTER, METRIC_LABELS, WEB_VITAL_ORDER, type WebVital } from '../cwv.js';
 
@@ -32,7 +37,7 @@ export async function compareStrategiesOrPeriods(ctx: McpToolContext, args: Comp
     const at = (strategy: 'mobile' | 'desktop') =>
       averages(pid, { range, strategy, itemId: item.id }, range.start, range.end);
     const [mobile, desktop] = await Promise.all([at('mobile'), at('desktop')]);
-    const metrics = AVG_KEYS.map(([key, , digits]) => {
+    const metrics = LAB_AVG_KEYS.map(([key, , digits]) => {
       const difference = diff(mobile.raw[key], desktop.raw[key], digits);
       const score = difference === null ? null : improvement(key, difference);
       return {
@@ -74,9 +79,15 @@ export async function compareStrategiesOrPeriods(ctx: McpToolContext, args: Comp
     resolveRange('custom', c.startDate, c.endDate),
   ]);
   const at = (range: ResolvedRange) =>
-    averages(pid, { range, strategy: args.strategy, itemId: item?.id }, range.start, range.end);
+    averages(
+      pid,
+      // Scores are per strategy; Task 12 splits "all" into Mobile and Desktop.
+      { range, strategy: args.strategy === 'all' ? 'mobile' : args.strategy, itemId: item?.id },
+      range.start,
+      range.end,
+    );
   const [baseline, current] = await Promise.all([at(baselineRange), at(currentRange)]);
-  const metrics = AVG_KEYS.map(([key, , digits]) => {
+  const metrics = LAB_AVG_KEYS.map(([key, , digits]) => {
     const delta = diff((baseline.raw as Raw)[key], (current.raw as Raw)[key], digits);
     const score = delta === null ? null : improvement(key, delta);
     return {

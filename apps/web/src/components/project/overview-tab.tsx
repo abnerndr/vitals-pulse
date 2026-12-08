@@ -123,7 +123,12 @@ export function OverviewTab({
               />
             ))}
           </section>
-          <CwvCards current={data.current} delta={data.delta} />
+          <CwvCards
+            current={data.field.current}
+            delta={data.field.delta}
+            lab={data.current}
+            labDelta={data.delta}
+          />
           <div className="grid gap-4 xl:grid-cols-2">
             <div className="min-w-0">
               <EvolutionChart series={data.series} granularity={data.granularity} />

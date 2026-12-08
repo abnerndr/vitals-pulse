@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import {
   CWV_THRESHOLDS,
-  TBT_LAB_THRESHOLD,
+  LAB_THRESHOLDS,
   cwvStatus,
-  tbtStatus,
+  labStatus,
   type CwvStatus,
+  type FieldAverages,
+  type FieldDelta,
   type MetricsAverages,
   type WebVital,
 } from '@vitalspulse/shared';
@@ -39,8 +41,8 @@ interface CardSpec {
 
 function spec(
   metric: WebVital,
-  avg: MetricsAverages,
-  delta: MetricsAverages,
+  avg: FieldAverages,
+  delta: FieldDelta,
   title = metric as string,
   hint?: string,
 ): CardSpec {
@@ -61,20 +63,26 @@ function spec(
   };
 }
 
-/** LCP, INP (TBT lab proxy when CrUX INP is null), CLS, FCP, TTFB. */
-export function buildCwvCards(avg: MetricsAverages, delta: MetricsAverages): CardSpec[] {
+/** Field (CrUX) LCP, INP (TBT lab proxy when CrUX INP is null), CLS, FCP, TTFB. */
+export function buildCwvCards(
+  avg: FieldAverages,
+  delta: FieldDelta,
+  lab: MetricsAverages,
+  labDelta: MetricsAverages,
+): CardSpec[] {
   const inp: CardSpec =
-    avg.inpMs == null && avg.tbtMs != null
+    avg.inpMs == null && lab.tbtMs != null
       ? {
           id: 'tbt',
           title: 'TBT (lab)',
           hint: 'Proxy de laboratório: sem INP de campo (CrUX)',
-          value: avg.tbtMs,
-          delta: delta.tbtMs,
-          status: tbtStatus(avg.tbtMs),
+          value: lab.tbtMs,
+          delta: labDelta.tbtMs,
+          status: labStatus('TBT', lab.tbtMs),
           format: formatMs,
           round: roundMs,
-          ...TBT_LAB_THRESHOLD,
+          good: LAB_THRESHOLDS.TBT.good,
+          poor: LAB_THRESHOLDS.TBT.poor,
         }
       : spec('INP', avg, delta);
   return [
@@ -126,9 +134,13 @@ function CwvCard({ card }: { card: CardSpec }) {
 export function CwvCards({
   current,
   delta,
+  lab,
+  labDelta,
 }: {
-  current: MetricsAverages;
-  delta: MetricsAverages;
+  current: FieldAverages;
+  delta: FieldDelta;
+  lab: MetricsAverages;
+  labDelta: MetricsAverages;
 }): ReactNode {
   return (
     <section aria-labelledby="cwv-heading" className="space-y-3">
@@ -136,7 +148,7 @@ export function CwvCards({
         Core Web Vitals
       </h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {buildCwvCards(current, delta).map((card) => (
+        {buildCwvCards(current, delta, lab, labDelta).map((card) => (
           <CwvCard key={card.id} card={card} />
         ))}
       </div>

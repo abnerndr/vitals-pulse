@@ -78,9 +78,9 @@ describe('periodFilterSchema', () => {
 });
 
 describe('metricsQuerySchema', () => {
-  it('defaults strategy to all and period to 30d', () => {
+  it('defaults strategy to mobile and period to 30d', () => {
     const r = metricsQuerySchema.parse({});
-    expect(r.strategy).toBe('all');
+    expect(r.strategy).toBe('mobile');
     expect(r.period).toBe('30d');
   });
   it('accepts itemId and strategy', () => {

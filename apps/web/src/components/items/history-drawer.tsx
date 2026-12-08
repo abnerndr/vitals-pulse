@@ -5,7 +5,7 @@ import { AlertTriangle, ExternalLink, Lightbulb } from 'lucide-react';
 import {
   cwvStatus,
   pagespeedReportUrl,
-  tbtStatus,
+  labStatus,
   type CwvStatus,
   type ItemWithRuns,
   type MetricsStrategy,
@@ -325,7 +325,7 @@ function RunRows({
           <Metric value={r.cls} status={cwvStatus('CLS', r.cls)} text={formatCls(r.cls)} />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.tbtMs} status={tbtStatus(r.tbtMs)} text={formatMs(r.tbtMs)} />
+          <Metric value={r.tbtMs} status={labStatus('TBT', r.tbtMs)} text={formatMs(r.tbtMs)} />
         </td>
         <td className="px-1.5 py-1.5 font-mono text-xs whitespace-nowrap tabular-nums">
           {formatMs(r.durationMs)}

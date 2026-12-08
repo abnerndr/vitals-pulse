@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from './common.js';
+import { fieldScopeSchema } from './enums.js';
 import { itemResponseSchema, runResponseSchema } from './responses.js';
 
 const dateTime = z.string();
@@ -44,21 +45,39 @@ export type ManualRunResponse = z.infer<typeof manualRunResponseSchema>;
 
 const avg = z.number().nullable();
 
-/** Averages over SUCCESS runs; scores are 0-100 (decimals), times in ms, cls unitless. */
+/**
+ * Lab (Lighthouse) averages over SUCCESS runs of one strategy; scores are 0-100 (decimals), times
+ * in ms, cls unitless.
+ */
 export const metricsAveragesSchema = z.object({
   performance: avg,
   accessibility: avg,
   bestPractices: avg,
   seo: avg,
   lcpMs: avg,
-  inpMs: avg,
   cls: avg,
   fcpMs: avg,
-  ttfbMs: avg,
   tbtMs: avg,
   speedIndexMs: avg,
 });
 export type MetricsAverages = z.infer<typeof metricsAveragesSchema>;
+
+/**
+ * Field (CrUX, real users over 28 days) averages. `scope` says what they describe: URL (only runs
+ * with data for the page itself) or ORIGIN (whole site, each origin counted once); never both.
+ */
+export const fieldAveragesSchema = z.object({
+  scope: fieldScopeSchema.nullable(),
+  lcpMs: avg,
+  inpMs: avg,
+  cls: avg,
+  fcpMs: avg,
+  ttfbMs: avg,
+});
+export type FieldAverages = z.infer<typeof fieldAveragesSchema>;
+
+export const fieldDeltaSchema = fieldAveragesSchema.omit({ scope: true });
+export type FieldDelta = z.infer<typeof fieldDeltaSchema>;
 
 export const metricsGranularitySchema = z.enum(['day', 'week', 'month']);
 export type MetricsGranularity = z.infer<typeof metricsGranularitySchema>;
@@ -72,7 +91,6 @@ export const metricsSeriesPointSchema = z.object({
   seo: avg,
   lcpMs: avg,
   cls: avg,
-  inpMs: avg,
 });
 export type MetricsSeriesPoint = z.infer<typeof metricsSeriesPointSchema>;
 
@@ -83,7 +101,7 @@ export const metricsByItemSchema = z.object({
   performance: avg,
   lcpMs: avg,
   cls: avg,
-  inpMs: avg,
+  tbtMs: avg,
   runsCount: z.number().int().min(0),
 });
 export type MetricsByItem = z.infer<typeof metricsByItemSchema>;
@@ -96,12 +114,21 @@ export const projectMetricsSchema = z.object({
     previousStart: dateTime,
     previousEnd: dateTime,
   }),
+  /** Lab averages of the selected strategy. */
   current: metricsAveragesSchema,
   /** Same averages plus how many SUCCESS runs they come from. */
   previous: metricsAveragesSchema.extend({ runsCount: z.number().int().min(0) }),
   /** current - previous, null when either side is null. */
   delta: metricsAveragesSchema,
   runsCount: z.number().int().min(0),
+  /** Field (CrUX) averages of the selected strategy; runsCount = runs whose field data was used. */
+  field: z.object({
+    current: fieldAveragesSchema,
+    previous: fieldAveragesSchema.extend({ runsCount: z.number().int().min(0) }),
+    /** current - previous; null when either side is null or the scopes differ. */
+    delta: fieldDeltaSchema,
+    runsCount: z.number().int().min(0),
+  }),
   granularity: metricsGranularitySchema,
   series: z.array(metricsSeriesPointSchema),
   byItem: z.array(metricsByItemSchema),

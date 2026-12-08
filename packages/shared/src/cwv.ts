@@ -1,12 +1,15 @@
-import type { MetricsAverages } from './items-metrics.js';
+import type { FieldAverages, FieldDelta, MetricsAverages } from './items-metrics.js';
 
 export type WebVital = 'LCP' | 'INP' | 'CLS' | 'FCP' | 'TTFB';
 export type CwvStatus = 'good' | 'needs-improvement' | 'poor';
 
-/** Google thresholds: value <= good is "good", <= poor is "needs improvement", above is "poor". */
+/**
+ * Google thresholds for the field (CrUX) Web Vitals: value <= good is "good", <= poor is "needs
+ * improvement", above is "poor". `key` points at the field averages.
+ */
 export const CWV_THRESHOLDS: Record<
   WebVital,
-  { key: keyof MetricsAverages; unit: 'ms' | ''; good: number; poor: number }
+  { key: keyof FieldDelta; unit: 'ms' | ''; good: number; poor: number }
 > = {
   LCP: { key: 'lcpMs', unit: 'ms', good: 2500, poor: 4000 },
   INP: { key: 'inpMs', unit: 'ms', good: 200, poor: 500 },
@@ -16,9 +19,6 @@ export const CWV_THRESHOLDS: Record<
 };
 export const WEB_VITAL_ORDER = Object.keys(CWV_THRESHOLDS) as WebVital[];
 
-/** TBT (lab) is the lab proxy shown when CrUX INP is null. Kept out of WebVital: MCP output is unchanged. */
-export const TBT_LAB_THRESHOLD = { good: 200, poor: 600 } as const;
-
 export function cwvStatus(metric: WebVital, value: number | null): CwvStatus | null {
   if (value === null) return null;
   const t = CWV_THRESHOLDS[metric];
@@ -27,11 +27,26 @@ export function cwvStatus(metric: WebVital, value: number | null): CwvStatus | n
   return 'poor';
 }
 
-/** Status of a TBT (lab) value, same bands as the other vitals. */
-export function tbtStatus(value: number | null): CwvStatus | null {
+export type LabMetric = 'LCP' | 'CLS' | 'FCP' | 'TBT' | 'SI';
+
+/** Lighthouse lab bands (same cuts as the PageSpeed report); `key` points at the lab averages. */
+export const LAB_THRESHOLDS: Record<
+  LabMetric,
+  { key: keyof MetricsAverages; good: number; poor: number }
+> = {
+  LCP: { key: 'lcpMs', good: 2500, poor: 4000 },
+  CLS: { key: 'cls', good: 0.1, poor: 0.25 },
+  FCP: { key: 'fcpMs', good: 1800, poor: 3000 },
+  TBT: { key: 'tbtMs', good: 200, poor: 600 },
+  SI: { key: 'speedIndexMs', good: 3400, poor: 5800 },
+};
+
+/** Status of a lab value, same bands logic as the field vitals. */
+export function labStatus(metric: LabMetric, value: number | null): CwvStatus | null {
   if (value === null) return null;
-  if (value <= TBT_LAB_THRESHOLD.good) return 'good';
-  if (value <= TBT_LAB_THRESHOLD.poor) return 'needs-improvement';
+  const t = LAB_THRESHOLDS[metric];
+  if (value <= t.good) return 'good';
+  if (value <= t.poor) return 'needs-improvement';
   return 'poor';
 }
 
@@ -44,10 +59,11 @@ export interface CwvSummaryEntry {
   poor: number;
 }
 
-export function cwvSummary(avg: MetricsAverages): CwvSummaryEntry[] {
+/** Core Web Vitals status from field (CrUX) data; a missing value stays null (no lab stand-in). */
+export function cwvSummary(field: FieldAverages | FieldDelta): CwvSummaryEntry[] {
   return WEB_VITAL_ORDER.map((metric) => {
     const t = CWV_THRESHOLDS[metric];
-    const value = avg[t.key];
+    const value = field[t.key];
     return {
       metric,
       value,
@@ -66,10 +82,8 @@ export const METRIC_LABELS: Record<keyof MetricsAverages, string> = {
   bestPractices: 'Best Practices',
   seo: 'SEO',
   lcpMs: 'LCP',
-  inpMs: 'INP',
   cls: 'CLS',
   fcpMs: 'FCP',
-  ttfbMs: 'TTFB',
   tbtMs: 'TBT',
   speedIndexMs: 'Speed Index',
 };

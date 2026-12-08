@@ -10,7 +10,8 @@ export async function getProjectSummary(ctx: McpToolContext, args: GetProjectSum
   const { id, name, slug } = ctx.project;
   const range = await resolveRange(args.period, args.startDate, args.endDate);
   const [metrics, total, active] = await Promise.all([
-    getProjectMetrics(id, { range, strategy: args.strategy }),
+    // Scores are per strategy; Task 12 splits "all" into Mobile and Desktop.
+    getProjectMetrics(id, { range, strategy: args.strategy === 'all' ? 'mobile' : args.strategy }),
     prisma.monitoredItem.count({ where: { projectId: id } }),
     prisma.monitoredItem.count({ where: { projectId: id, isActive: true } }),
   ]);
@@ -24,7 +25,7 @@ export async function getProjectSummary(ctx: McpToolContext, args: GetProjectSum
     current: metrics.current,
     previous: metrics.previous,
     delta: metrics.delta,
-    coreWebVitals: cwvSummary(metrics.current),
+    coreWebVitals: cwvSummary(metrics.field.current),
     items: { total, active },
     byItem: metrics.byItem,
   };
