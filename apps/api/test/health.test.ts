@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
 import { createRedisConnection } from '../src/services/queue/connection.js';
@@ -22,13 +22,7 @@ describe('GET /health', () => {
     expect(res.json()).toEqual({ status: 'ok' });
   });
 
-  it('returns 503 when the DB check fails', async () => {
-    const spy = vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('db down'));
-    const res = await app.inject({ method: 'GET', url: '/health' });
-    spy.mockRestore();
-    expect(res.statusCode).toBe(503);
-    expect(res.json()).toHaveProperty('error');
-  });
+  // The 503 with the database down lives in test/unit/health-db-down.test.ts (real unreachable DB).
 
   it('allows PATCH in CORS preflight for WEB_ORIGIN only', async () => {
     const ok = await app.inject({
