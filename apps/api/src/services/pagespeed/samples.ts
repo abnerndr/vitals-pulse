@@ -53,3 +53,11 @@ export function summarizeSample(s: Sample): RunSample {
 export function isDuplicateAnalysis(s: Sample, existing: readonly Sample[]): boolean {
   return s.fetchTime !== null && existing.some((e) => e.fetchTime === s.fetchTime);
 }
+
+/** Min/max performance among the scored samples; null with fewer than 2 (single or older runs). */
+export function performanceRange(sampleScores: unknown): { min: number; max: number } | null {
+  if (!Array.isArray(sampleScores)) return null;
+  const scores = sampleScores.filter((v): v is number => typeof v === 'number');
+  if (scores.length < 2) return null;
+  return { min: Math.min(...scores), max: Math.max(...scores) };
+}

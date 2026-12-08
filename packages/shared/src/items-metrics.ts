@@ -15,6 +15,12 @@ export const itemLatestRunSchema = z.object({
   lcpMs: z.number().nullable(),
   fieldInpMs: z.number().nullable(),
   cls: z.number().nullable(),
+  /** PSI executions behind this run (the stored scores are the median one). */
+  sampleCount: z.number().int().min(1),
+  /** Lowest and highest performance score among the samples; null with fewer than 2 scored samples. */
+  performanceRange: z.object({ min: z.number(), max: z.number() }).nullable(),
+  /** Cron tick this run belongs to (null for manual runs and older runs). */
+  scheduledFor: dateTime.nullable(),
   executedAt: dateTime,
 });
 export type ItemLatestRun = z.infer<typeof itemLatestRunSchema>;
@@ -33,7 +39,7 @@ export const itemRunsResponseSchema = z.object({ runs: z.array(runResponseSchema
 export type ItemRunsResponse = z.infer<typeof itemRunsResponseSchema>;
 
 /** Response of POST /api/items/:id/run (202). */
-export const manualRunResponseSchema = z.object({ status: z.literal('RUNNING') });
+export const manualRunResponseSchema = z.object({ status: z.literal('QUEUED') });
 export type ManualRunResponse = z.infer<typeof manualRunResponseSchema>;
 
 const avg = z.number().nullable();

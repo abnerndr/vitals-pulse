@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ParsedMetrics } from '../../src/services/pagespeed/parse.js';
 import {
   isDuplicateAnalysis,
+  performanceRange,
   pickMedianSample,
   summarizeSample,
 } from '../../src/services/pagespeed/samples.js';
@@ -89,4 +90,19 @@ describe('summarizeSample', () => {
       'speedIndexMs',
       'fetchTime',
     ]));
+});
+
+describe('performanceRange', () => {
+  it('min and max of the scored samples', () => {
+    expect(performanceRange([58, 62, 67])).toEqual({ min: 58, max: 67 });
+    expect(performanceRange([67, null, 58])).toEqual({ min: 58, max: 67 });
+  });
+
+  it('null with fewer than 2 scored samples or no samples (older runs)', () => {
+    expect(performanceRange([61])).toBeNull();
+    expect(performanceRange([61, null])).toBeNull();
+    expect(performanceRange([])).toBeNull();
+    expect(performanceRange(null)).toBeNull();
+    expect(performanceRange({ performanceScore: 1 })).toBeNull();
+  });
 });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { idSchema } from './common.js';
 import {
+  fieldScopeSchema,
   itemStatusSchema,
   roleSchema,
   runStatusSchema,
@@ -56,6 +57,8 @@ export const itemResponseSchema = z.object({
   lastRunAt: dateTime.nullable(),
   nextRunAt: dateTime.nullable(),
   lastStatus: itemStatusSchema.nullable(),
+  /** Collections waiting in the queue for this item (the running one is not counted). */
+  queuedCount: z.number().int().min(0),
   createdAt: dateTime,
   updatedAt: dateTime,
 });
@@ -116,6 +119,21 @@ export const runResponseSchema = z.object({
   analyzedUrl: z.string().nullable(),
   /** Clickable PageSpeed Insights report. Null when analyzedUrl is missing or not http(s). */
   pagespeedUrl: z.string().nullable(),
+  /** Field (CrUX, real users over 28 days) metrics; see fieldScope for URL vs whole-origin data. */
+  fieldLcpMs: z.number().nullable(),
+  fieldCls: z.number().nullable(),
+  fieldFcpMs: z.number().nullable(),
+  fieldTtfbMs: z.number().nullable(),
+  fieldScope: fieldScopeSchema.nullable(),
+  /** Cron tick this run belongs to (null for manual runs and older runs). */
+  scheduledFor: dateTime.nullable(),
+  /** PSI executions behind this run; the stored metrics are the median one. */
+  sampleCount: z.number().int().min(1),
+  samples: z.array(runSampleSchema).nullable(),
+  lighthouseVersion: z.string().nullable(),
+  /** When Google ran the stored analysis. */
+  fetchTime: dateTime.nullable(),
+  runWarnings: z.array(z.string()).nullable(),
   executedAt: dateTime,
 });
 export type RunResponse = z.infer<typeof runResponseSchema>;
