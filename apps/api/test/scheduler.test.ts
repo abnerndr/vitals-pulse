@@ -10,7 +10,12 @@ import { createUser, resetAll } from './support/helpers.js';
 async function seed(overrides: Record<string, unknown> = {}) {
   const user = await createUser();
   const project = await prisma.project.create({
-    data: { name: 'P', slug: `p-${Math.random().toString(36).slice(2)}`, createdById: user.id, organizationId: user.organizationId },
+    data: {
+      name: 'P',
+      slug: `p-${Math.random().toString(36).slice(2)}`,
+      createdById: user.id,
+      organizationId: user.organizationId,
+    },
   });
   return prisma.monitoredItem.create({
     data: {

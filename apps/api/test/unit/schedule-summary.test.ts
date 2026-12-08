@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextRuns, summarizeCron } from '../src/services/schedule-summary.js';
+import { nextRuns, summarizeCron } from '../../src/services/schedule-summary.js';
 
 const TZ = 'America/Sao_Paulo';
 

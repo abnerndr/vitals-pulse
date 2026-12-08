@@ -103,6 +103,8 @@ export function apiEnv() {
     GOOGLE_PSI_API_KEY: '',
     PSI_API_BASE_URL: `http://localhost:${cfg.psiPort}/psi`,
     PSI_MAX_CONCURRENCY: '2',
+    // Collect queue. Same Redis as `docker compose up -d redis`; override with E2E_REDIS_URL.
+    REDIS_URL: process.env.E2E_REDIS_URL ?? 'redis://localhost:6379',
     MCP_ALLOWED_ORIGINS: '',
     SEED_ADMIN_NAME: cfg.admin.name,
     SEED_ADMIN_EMAIL: cfg.admin.email,

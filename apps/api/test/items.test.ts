@@ -56,7 +56,14 @@ describe('items API', () => {
     const user = await createUser({ email: 'm@example.com', role: 'MEMBER' });
     cookie = await loginCookie(app, 'm@example.com');
     slug = (
-      await prisma.project.create({ data: { name: 'P', slug: 'proj', createdById: user.id, organizationId: user.organizationId } })
+      await prisma.project.create({
+        data: {
+          name: 'P',
+          slug: 'proj',
+          createdById: user.id,
+          organizationId: user.organizationId,
+        },
+      })
     ).slug;
   });
   afterEach(() => {

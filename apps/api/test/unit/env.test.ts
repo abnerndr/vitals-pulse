@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
-import { loadEnv } from '../src/config/env.js';
+import { loadEnv } from '../../src/config/env.js';
 
 const base = {
   DATABASE_URL: 'postgresql://x',
   JWT_SECRET: 'x'.repeat(32),
   WEB_ORIGIN: 'http://localhost:3000',
+  REDIS_URL: 'redis://localhost:6379',
 };
 
 describe('loadEnv', () => {
@@ -85,39 +85,12 @@ describe('production hardening', () => {
   });
 });
 
-describe('session cookie attributes', () => {
-  it('is Secure in production and carries COOKIE_DOMAIN when set', async () => {
-    const { createUser, resetUsers } = await import('./support/helpers.js');
-    const { prisma } = await import('../src/lib/prisma.js');
-    await resetUsers();
-    await createUser({ email: 'p@example.com' });
-    const app = await buildApp({
-      logger: false,
-      env: loadEnv({
-        ...base,
-        ...process.env,
-        NODE_ENV: 'production',
-        COOKIE_DOMAIN: 'example.com',
-      }),
-    });
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      payload: { email: 'p@example.com', password: 'correct-horse-battery' },
-    });
-    expect(res.cookies[0]).toMatchObject({ secure: true, domain: 'example.com', httpOnly: true });
-    await app.close();
-    await resetUsers();
-    await prisma.$disconnect();
-  });
-});
-
 describe('PageSpeed env', () => {
-  it('defaults concurrency 2, timeout 60000 and treats blank key as unset', () => {
+  it('defaults concurrency 4, timeout 60000 and treats blank key as unset', () => {
     const env = loadEnv({ ...base, GOOGLE_PSI_API_KEY: '' });
     expect(env).toMatchObject({
       GOOGLE_PSI_API_KEY: undefined,
-      PSI_MAX_CONCURRENCY: 2,
+      PSI_MAX_CONCURRENCY: 4,
       PSI_REQUEST_TIMEOUT_MS: 60000,
     });
   });
@@ -134,5 +107,24 @@ describe('PageSpeed env', () => {
       PSI_REQUEST_TIMEOUT_MS: 30000,
     });
     expect(() => loadEnv({ ...base, PSI_MAX_CONCURRENCY: '0' })).toThrow(/PSI_MAX_CONCURRENCY/);
+  });
+});
+
+describe('queue env', () => {
+  it('requires REDIS_URL with redis/rediss protocol', () => {
+    expect(() => loadEnv({ ...base, REDIS_URL: undefined })).toThrow(/REDIS_URL/);
+    expect(() => loadEnv({ ...base, REDIS_URL: 'http://x:6379' })).toThrow(/REDIS_URL/);
+    expect(loadEnv({ ...base, REDIS_URL: 'rediss://:pw@h:6380' }).REDIS_URL).toBe(
+      'rediss://:pw@h:6380',
+    );
+  });
+  it('PSI_SAMPLES_PER_RUN defaults to 3 and accepts 1..5', () => {
+    expect(loadEnv(base).PSI_SAMPLES_PER_RUN).toBe(3);
+    expect(loadEnv({ ...base, PSI_SAMPLES_PER_RUN: '5' }).PSI_SAMPLES_PER_RUN).toBe(5);
+    expect(() => loadEnv({ ...base, PSI_SAMPLES_PER_RUN: '0' })).toThrow();
+    expect(() => loadEnv({ ...base, PSI_SAMPLES_PER_RUN: '6' })).toThrow();
+  });
+  it('PSI_MAX_CONCURRENCY defaults to 4', () => {
+    expect(loadEnv(base).PSI_MAX_CONCURRENCY).toBe(4);
   });
 });

@@ -15,6 +15,7 @@ export default defineConfig({
       DATABASE_URL: TEST_DATABASE_URL,
       JWT_SECRET: 'test-secret-test-secret-test-secret-123',
       WEB_ORIGIN: 'http://localhost:3000',
+      REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://localhost:6379',
       NODE_ENV: 'test',
     },
   },

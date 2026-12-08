@@ -38,8 +38,13 @@ const envSchema = z.object({
     .optional()
     .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined))
     .pipe(z.url({ protocol: /^https?$/ }).optional()),
-  PSI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
+  // Concurrency of the collect worker (different sites in parallel; same site is always 1 at a time).
+  PSI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(4),
   PSI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(60000),
+  // PSI executions per strategy per collection; the stored run is the median one.
+  PSI_SAMPLES_PER_RUN: z.coerce.number().int().min(1).max(5).default(3),
+  // Redis backing the BullMQ collect queue (redis:// or rediss://).
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   // Browser Origins allowed on /mcp (R7). Requests without Origin (CLI/desktop clients) always pass.
   MCP_ALLOWED_ORIGINS: z
     .string()

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword } from '../src/lib/password.js';
+import { hashPassword } from '../../src/lib/password.js';
 import {
   SeedConfigError,
   ensureAdmin,
   parseSeedEnv,
   type SeedUserRepository,
-} from '../src/lib/seed-admin.js';
+} from '../../src/lib/seed-admin.js';
 
 const env = {
   SEED_ADMIN_NAME: 'Admin',

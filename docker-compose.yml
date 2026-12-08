@@ -1,5 +1,5 @@
 # Local development stack.
-# Default: only `postgres` (run api/web on the host with `pnpm dev`).
+# Default: only `postgres` and `redis` (run api/web on the host with `pnpm dev`).
 # Optional `full` profile: also builds and runs api + web from the production Dockerfiles:
 #   docker compose --profile full up --build
 # Then open http://localhost:3000 and sign in with SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
@@ -22,6 +22,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # Collect queue (BullMQ). No password locally; AOF so queued jobs survive a restart.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   api:
     profiles: [full]
     build:
@@ -30,6 +45,8 @@ services:
     restart: unless-stopped
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       # development (not production) so the session cookie is not `Secure` over plain http://localhost.
@@ -43,7 +60,9 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-change-me-please}
       GOOGLE_PSI_API_KEY: ${GOOGLE_PSI_API_KEY:-}
-      PSI_MAX_CONCURRENCY: ${PSI_MAX_CONCURRENCY:-2}
+      REDIS_URL: redis://redis:6379
+      PSI_MAX_CONCURRENCY: ${PSI_MAX_CONCURRENCY:-4}
+      PSI_SAMPLES_PER_RUN: ${PSI_SAMPLES_PER_RUN:-3}
       PSI_REQUEST_TIMEOUT_MS: ${PSI_REQUEST_TIMEOUT_MS:-60000}
       MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
     ports:
@@ -65,3 +84,4 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:

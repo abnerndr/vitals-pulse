@@ -31,7 +31,12 @@ function makeRunner(responder: Responder, maxConcurrency = 2) {
 async function seedItem(overrides: Record<string, unknown> = {}) {
   const user = await createUser();
   const project = await prisma.project.create({
-    data: { name: 'P', slug: `p-${Math.random().toString(36).slice(2)}`, createdById: user.id, organizationId: user.organizationId },
+    data: {
+      name: 'P',
+      slug: `p-${Math.random().toString(36).slice(2)}`,
+      createdById: user.id,
+      organizationId: user.organizationId,
+    },
   });
   const item = await prisma.monitoredItem.create({
     data: {

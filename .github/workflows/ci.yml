@@ -29,6 +29,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,8 +48,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      # API tests use the real vitalspulse_test database (the service above); PSI is mocked.
+      # API tests use the real vitalspulse_test database and Redis (the services above); PSI is mocked.
       - run: pnpm test
+        env:
+          TEST_REDIS_URL: redis://localhost:6379
       - run: pnpm build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3333

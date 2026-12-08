@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parsePsiResponse, type PsiApiResponse } from '../src/services/pagespeed/parse.js';
+import { parsePsiResponse, type PsiApiResponse } from '../../src/services/pagespeed/parse.js';
 
 const fixture = JSON.parse(
-  readFileSync(new URL('./fixtures/psi-mobile.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../fixtures/psi-mobile.json', import.meta.url), 'utf8'),
 ) as PsiApiResponse;
 
 describe('parsePsiResponse', () => {
