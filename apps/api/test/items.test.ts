@@ -199,6 +199,24 @@ describe('items API', () => {
       expect(scheduler.getJob(item.id)!.getPattern()).toBe('0 */6 * * *');
     });
 
+    it('an edit that keeps the schedule keeps a past nextRunAt (missed ticks stay for reconcile)', async () => {
+      const { item } = await create();
+      const missed = new Date(Date.now() - 30 * 60_000);
+      await prisma.monitoredItem.update({ where: { id: item.id }, data: { nextRunAt: missed } });
+      // The web form sends every field, including the unchanged schedule.
+      const res = await call('PATCH', `/api/items/${item.id}`, {
+        label: 'Nova label',
+        cronExpression: item.cronExpression,
+        timezone: item.timezone,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(Date.parse(res.json().item.nextRunAt)).toBe(missed.getTime());
+      const changed = await call('PATCH', `/api/items/${item.id}`, {
+        cronExpression: '0 */6 * * *',
+      });
+      expect(Date.parse(changed.json().item.nextRunAt)).toBeGreaterThan(Date.now());
+    });
+
     it('pausing removes the job and clears nextRunAt; resuming schedules again', async () => {
       const { item } = await create();
       const paused = await call('PATCH', `/api/items/${item.id}`, { isActive: false });

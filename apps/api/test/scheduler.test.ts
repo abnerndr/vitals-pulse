@@ -98,6 +98,16 @@ describe('CronScheduler', () => {
     expect(scheduler.has(item.id)).toBe(true);
   });
 
+  it('a successful tick keeps an earlier missed tick in nextRunAt (reconciliation recovers it)', async () => {
+    // Redis was down at the 15-min-old tick; the next live tick succeeds before any reconcile pass.
+    const missed = new Date(Date.now() - 15 * 60_000);
+    const { item } = await seedItem({ nextRunAt: missed });
+    scheduler.upsert(spec(item.id));
+    await scheduler.getJob(item.id)!.execute();
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect((await read(item.id)).nextRunAt!.getTime()).toBe(missed.getTime());
+  });
+
   it('a stale job (replaced by upsert while running) does not overwrite nextRunAt', async () => {
     const { item } = await seedItem();
     let finish!: () => void;

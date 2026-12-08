@@ -193,7 +193,10 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
     const cronExpression = patch.cronExpression ?? current.cronExpression;
     const timezone = patch.timezone ?? current.timezone;
     const isActive = patch.isActive ?? current.isActive;
-    const scheduleChanged = patch.cronExpression !== undefined || patch.timezone !== undefined;
+    // Compared by value: the web form sends the unchanged schedule on every edit.
+    const scheduleChanged =
+      (patch.cronExpression !== undefined && patch.cronExpression !== current.cronExpression) ||
+      (patch.timezone !== undefined && patch.timezone !== current.timezone);
     if (scheduleChanged) checkSchedule(cronExpression, timezone);
     if (patch.url !== undefined) await assertPublicHttpUrl(patch.url, { lookup });
 
@@ -202,7 +205,11 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
       data: {
         ...patch,
         ...(scheduleChanged ? { scheduleSummary: summarizeCron(cronExpression, timezone) } : {}),
-        nextRunAt: isActive ? (nextRuns(cronExpression, timezone, 1)[0] ?? null) : null,
+        // A past nextRunAt marks ticks missed during an outage (reconcile enqueues them): only a new
+        // schedule or a pause/resume resets it.
+        ...(scheduleChanged || isActive !== current.isActive
+          ? { nextRunAt: isActive ? (nextRuns(cronExpression, timezone, 1)[0] ?? null) : null }
+          : {}),
       },
     });
     syncScheduler((sc) => sc.upsert(item));

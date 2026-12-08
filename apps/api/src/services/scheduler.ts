@@ -43,10 +43,17 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
     void Promise.resolve(job.destroy()).catch(() => undefined);
   }
 
-  async function refreshNextRunAt(item: SchedulableItem): Promise<void> {
+  /**
+   * Moves nextRunAt to the next tick. After a fired tick, a nextRunAt behind it marks earlier ticks
+   * that were never queued (Redis outage): it stays for the reconciliation, which enqueues them.
+   */
+  async function refreshNextRunAt(item: SchedulableItem, firedTick?: Date): Promise<void> {
     const [next] = nextRuns(item.cronExpression, item.timezone, 1);
     await prisma.monitoredItem.updateMany({
-      where: { id: item.id },
+      where: {
+        id: item.id,
+        ...(firedTick ? { OR: [{ nextRunAt: null }, { nextRunAt: { gte: firedTick } }] } : {}),
+      },
       data: { nextRunAt: next ?? null },
     });
   }
@@ -69,7 +76,7 @@ export function createScheduler(deps: SchedulerDeps): CronScheduler {
       return;
     }
     try {
-      if (isCurrent()) await refreshNextRunAt(item);
+      if (isCurrent()) await refreshNextRunAt(item, tick);
     } catch (err) {
       logger.error(
         `cron: nextRunAt update failed for item ${item.id}: ${err instanceof Error ? err.message : String(err)}`,
