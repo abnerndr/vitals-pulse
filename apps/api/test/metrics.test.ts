@@ -135,8 +135,8 @@ describe('GET /api/projects/:slug/metrics', () => {
 
   it('averages SUCCESS runs only, computes delta vs previous period', async () => {
     // current 7d window
-    await run(itemA, 'MOBILE', 60, daysAgo(1), { lcpMs: 2000, cls: 0.1, inpMs: 200 });
-    await run(itemA, 'MOBILE', 80, daysAgo(2), { lcpMs: 3000, cls: 0.3, inpMs: 400 });
+    await run(itemA, 'MOBILE', 60, daysAgo(1), { lcpMs: 2000, cls: 0.1, fieldInpMs: 200 });
+    await run(itemA, 'MOBILE', 80, daysAgo(2), { lcpMs: 3000, cls: 0.3, fieldInpMs: 400 });
     await run(itemA, 'MOBILE', null, daysAgo(2)); // ERROR ignored
     // previous 7d window (7-14 days ago)
     await run(itemA, 'MOBILE', 50, daysAgo(9), { lcpMs: 4000 });

@@ -85,10 +85,12 @@ export const runResponseSchema = z.object({
   bestPracticesScore: score,
   seoScore: score,
   lcpMs: z.number().nullable(),
-  inpMs: z.number().nullable(),
+  /** Field (CrUX) INP. */
+  fieldInpMs: z.number().nullable(),
   cls: z.number().nullable(),
   fcpMs: z.number().nullable(),
-  ttfbMs: z.number().nullable(),
+  /** Lab audit server-response-time (not the field TTFB). */
+  serverResponseMs: z.number().nullable(),
   speedIndexMs: z.number().nullable(),
   tbtMs: z.number().nullable(),
   cruxOverallCategory: z.string().nullable(),

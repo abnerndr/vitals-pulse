@@ -28,10 +28,10 @@ export interface ReportRun {
   bestPracticesScore: number | null;
   seoScore: number | null;
   lcpMs: number | null;
-  inpMs: number | null;
+  fieldInpMs: number | null;
   cls: number | null;
   fcpMs: number | null;
-  ttfbMs: number | null;
+  serverResponseMs: number | null;
   speedIndexMs: number | null;
   tbtMs: number | null;
   durationMs: number | null;
@@ -157,10 +157,10 @@ export async function loadMetricsReport(input: {
       bestPracticesScore: run.bestPracticesScore,
       seoScore: run.seoScore,
       lcpMs: run.lcpMs,
-      inpMs: run.inpMs,
+      fieldInpMs: run.fieldInpMs,
       cls: run.cls,
       fcpMs: run.fcpMs,
-      ttfbMs: run.ttfbMs,
+      serverResponseMs: run.serverResponseMs,
       speedIndexMs: run.speedIndexMs,
       tbtMs: run.tbtMs,
       durationMs: run.durationMs,
@@ -303,10 +303,10 @@ export function renderMetricsReport(report: MetricsReport): string {
             <td>${score(run.bestPracticesScore)}</td>
             <td>${score(run.seoScore)}</td>
             <td>${ms(run.lcpMs)}</td>
-            <td>${ms(run.inpMs)}</td>
+            <td>${ms(run.fieldInpMs)}</td>
             <td>${cls(run.cls)}</td>
             <td>${ms(run.fcpMs)}</td>
-            <td>${ms(run.ttfbMs)}</td>
+            <td>${ms(run.serverResponseMs)}</td>
             <td>${ms(run.speedIndexMs)}</td>
             <td>${ms(run.tbtMs)}</td>
             <td>${psi ? link(psi, psi) : '—'}</td>
@@ -316,7 +316,7 @@ export function renderMetricsReport(report: MetricsReport): string {
       const body =
         item.runs.length === 0
           ? '<p>Nenhuma execução neste período.</p>'
-          : `<p class="summary">Execuções: ${item.runs.length} · Sucesso: ${ok.length} · Performance média: ${avg(ok.map((r) => r.performanceScore))} · LCP médio: ${avg(ok.map((r) => r.lcpMs))} · INP médio: ${avg(ok.map((r) => r.inpMs))} · CLS médio: ${avg(ok.map((r) => r.cls))}</p>
+          : `<p class="summary">Execuções: ${item.runs.length} · Sucesso: ${ok.length} · Performance média: ${avg(ok.map((r) => r.performanceScore))} · LCP médio: ${avg(ok.map((r) => r.lcpMs))} · INP médio: ${avg(ok.map((r) => r.fieldInpMs))} · CLS médio: ${avg(ok.map((r) => r.cls))}</p>
             <table>
               <thead><tr>
                 <th>Data</th><th>Estratégia</th><th>Origem</th><th>Status</th>

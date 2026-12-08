@@ -93,20 +93,20 @@ beforeEach(async () => {
     bestPracticesScore: 100,
     seoScore: 90,
     lcpMs: 2000,
-    inpMs: 150,
+    fieldInpMs: 150,
     cls: 0.05,
     fcpMs: 1500,
-    ttfbMs: 600,
+    serverResponseMs: 600,
     tbtMs: 100,
     opportunitiesJson: OPPS,
   });
   await run(itemA, project.id, 'DESKTOP', daysAgo(3), {
     performanceScore: 90,
     lcpMs: 3000,
-    inpMs: 300,
+    fieldInpMs: 300,
     cls: 0.2,
     fcpMs: 2000,
-    ttfbMs: 1000,
+    serverResponseMs: 1000,
     opportunitiesJson: [],
   });
   await run(itemA, project.id, 'DESKTOP', daysAgo(1), { status: 'ERROR', errorMessage: 'boom' });
@@ -114,10 +114,10 @@ beforeEach(async () => {
   await run(itemA, project.id, 'MOBILE', daysAgo(40), {
     performanceScore: 70,
     lcpMs: 1800,
-    inpMs: 100,
+    fieldInpMs: 100,
     cls: 0.3,
     fcpMs: 1500,
-    ttfbMs: 900,
+    serverResponseMs: 900,
   });
   // Another project's data must never leak.
   await run(foreignItem, other.id, 'MOBILE', daysAgo(2), { performanceScore: 10, lcpMs: 9000 });
@@ -308,10 +308,10 @@ describe('get_item_history_and_diagnostics', () => {
         'bestPracticesScore',
         'seoScore',
         'lcpMs',
-        'inpMs',
+        'fieldInpMs',
         'cls',
         'fcpMs',
-        'ttfbMs',
+        'serverResponseMs',
         'tbtMs',
         'analyzedUrl',
         'pagespeedUrl',

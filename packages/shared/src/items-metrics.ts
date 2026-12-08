@@ -13,7 +13,7 @@ export const itemLatestRunSchema = z.object({
   bestPracticesScore: score,
   seoScore: score,
   lcpMs: z.number().nullable(),
-  inpMs: z.number().nullable(),
+  fieldInpMs: z.number().nullable(),
   cls: z.number().nullable(),
   executedAt: dateTime,
 });

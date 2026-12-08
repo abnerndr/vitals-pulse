@@ -15,8 +15,12 @@ export type TriggerType = z.infer<typeof triggerTypeSchema>;
 export const runStatusSchema = z.enum(['SUCCESS', 'ERROR']);
 export type RunStatus = z.infer<typeof runStatusSchema>;
 
-export const itemStatusSchema = z.enum(['SUCCESS', 'ERROR', 'RUNNING']);
+export const itemStatusSchema = z.enum(['SUCCESS', 'ERROR', 'RUNNING', 'QUEUED']);
 export type ItemStatus = z.infer<typeof itemStatusSchema>;
+
+/** Whether field (CrUX) data describes the URL itself or its whole origin. */
+export const fieldScopeSchema = z.enum(['URL', 'ORIGIN']);
+export type FieldScope = z.infer<typeof fieldScopeSchema>;
 
 export const usageSourceSchema = z.enum(['PAGESPEED_API', 'MCP_TOOL']);
 export type UsageSource = z.infer<typeof usageSourceSchema>;

@@ -93,7 +93,7 @@ beforeEach(async () => {
       status: 'SUCCESS',
       performanceScore: 72,
       lcpMs: 3100,
-      inpMs: 180,
+      fieldInpMs: 180,
       cls: 0.02,
       executedAt: new Date(Date.now() - 86400e3),
     },

@@ -315,7 +315,11 @@ function RunRows({
           <Metric value={r.lcpMs} status={cwvStatus('LCP', r.lcpMs)} text={formatMs(r.lcpMs)} />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.inpMs} status={cwvStatus('INP', r.inpMs)} text={formatMs(r.inpMs)} />
+          <Metric
+            value={r.fieldInpMs}
+            status={cwvStatus('INP', r.fieldInpMs)}
+            text={formatMs(r.fieldInpMs)}
+          />
         </td>
         <td className="px-1.5 py-1.5">
           <Metric value={r.cls} status={cwvStatus('CLS', r.cls)} text={formatCls(r.cls)} />

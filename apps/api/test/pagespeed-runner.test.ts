@@ -79,11 +79,11 @@ describe('runner.runItem', () => {
       seoScore: 90,
       lcpMs: 3457,
       fcpMs: 1789,
-      ttfbMs: 312,
+      serverResponseMs: 312,
       speedIndexMs: 4121,
       tbtMs: 390,
       cls: 0.0123456,
-      inpMs: 212,
+      fieldInpMs: 212,
       cruxOverallCategory: 'AVERAGE',
       analyzedUrl: 'https://example.com/',
     });

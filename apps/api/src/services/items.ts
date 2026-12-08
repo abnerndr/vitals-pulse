@@ -36,7 +36,7 @@ function toLatest(r: LatestRow): ItemLatestRun {
     bestPracticesScore: r.bestPracticesScore,
     seoScore: r.seoScore,
     lcpMs: r.lcpMs,
-    inpMs: r.inpMs,
+    fieldInpMs: r.fieldInpMs,
     cls: r.cls,
     executedAt: r.executedAt.toISOString(),
   };
@@ -50,7 +50,7 @@ export async function withLatestRuns(items: MonitoredItem[]): Promise<ItemWithRu
     SELECT DISTINCT ON ("itemId", strategy)
            "itemId", strategy::text AS strategy, status::text AS status,
            "performanceScore", "accessibilityScore", "bestPracticesScore", "seoScore",
-           "lcpMs", "inpMs", cls, "executedAt"
+           "lcpMs", "fieldInpMs", cls, "executedAt"
     FROM pagespeed_runs
     WHERE "itemId" IN (${Prisma.join(items.map((i) => i.id))})
     ORDER BY "itemId", strategy, "executedAt" DESC`);

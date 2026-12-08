@@ -93,10 +93,10 @@ export const AVG_KEYS = [
   ['bestPractices', 'bestPracticesScore', 1],
   ['seo', 'seoScore', 1],
   ['lcpMs', 'lcpMs', 0],
-  ['inpMs', 'inpMs', 0],
+  ['inpMs', 'fieldInpMs', 0],
   ['cls', 'cls', 4],
   ['fcpMs', 'fcpMs', 0],
-  ['ttfbMs', 'ttfbMs', 0],
+  ['ttfbMs', 'serverResponseMs', 0],
   ['tbtMs', 'tbtMs', 0],
   ['speedIndexMs', 'speedIndexMs', 0],
 ] as const satisfies readonly (readonly [keyof MetricsAverages, string, number])[];
@@ -130,10 +130,10 @@ export async function averages(projectId: string, f: MetricsFilter, start: Date,
       bestPracticesScore: true,
       seoScore: true,
       lcpMs: true,
-      inpMs: true,
+      fieldInpMs: true,
       cls: true,
       fcpMs: true,
-      ttfbMs: true,
+      serverResponseMs: true,
       tbtMs: true,
       speedIndexMs: true,
     },
@@ -179,7 +179,7 @@ async function series(
            (avg("seoScore"))::float8 AS seo,
            (avg("lcpMs"))::float8 AS "lcpMs",
            (avg("cls"))::float8 AS cls,
-           (avg("inpMs"))::float8 AS "inpMs"
+           (avg("fieldInpMs"))::float8 AS "inpMs"
     FROM pagespeed_runs
     WHERE "projectId" = ${projectId}
       AND status = 'SUCCESS'
@@ -207,7 +207,7 @@ async function byItem(projectId: string, f: MetricsFilter): Promise<MetricsByIte
       by: ['itemId'],
       where: whereFor(projectId, f, f.range.start, f.range.end),
       _count: { _all: true },
-      _avg: { performanceScore: true, lcpMs: true, cls: true, inpMs: true },
+      _avg: { performanceScore: true, lcpMs: true, cls: true, fieldInpMs: true },
     }),
     prisma.monitoredItem.findMany({
       where: { projectId, ...(f.itemId ? { id: f.itemId } : {}) },
@@ -225,7 +225,7 @@ async function byItem(projectId: string, f: MetricsFilter): Promise<MetricsByIte
         performance: round(g?._avg.performanceScore, 1),
         lcpMs: round(g?._avg.lcpMs, 0),
         cls: round(g?._avg.cls, 4),
-        inpMs: round(g?._avg.inpMs, 0),
+        inpMs: round(g?._avg.fieldInpMs, 0),
         runsCount: g?._count._all ?? 0,
       };
     })
