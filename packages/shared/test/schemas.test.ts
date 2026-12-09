@@ -10,6 +10,7 @@ import {
   getProjectSummaryArgsSchema,
   listProjectItemsArgsSchema,
   loginSchema,
+  metricsQuerySchema,
   updateItemSchema,
   updateProjectSchema,
   updateUserSchema,
@@ -86,6 +87,15 @@ describe('tokens', () => {
       createTokenSchema.safeParse({ projectId: 'p', name: 'n', expiresAt: past }).success,
     ).toBe(false);
     expect(createTokenSchema.safeParse({ projectId: 'p', name: '' }).success).toBe(false);
+  });
+});
+
+describe('metrics query', () => {
+  it('scores are per strategy: "all" and a missing strategy mean mobile', () => {
+    expect(metricsQuerySchema.parse({ strategy: 'all' }).strategy).toBe('mobile');
+    expect(metricsQuerySchema.parse({}).strategy).toBe('mobile');
+    expect(metricsQuerySchema.parse({ strategy: 'desktop' }).strategy).toBe('desktop');
+    expect(metricsQuerySchema.safeParse({ strategy: 'tablet' }).success).toBe(false);
   });
 });
 

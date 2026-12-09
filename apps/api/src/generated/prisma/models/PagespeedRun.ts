@@ -32,13 +32,18 @@ export type PagespeedRunAvgAggregateOutputType = {
   bestPracticesScore: number | null
   seoScore: number | null
   lcpMs: number | null
-  inpMs: number | null
   cls: number | null
   fcpMs: number | null
-  ttfbMs: number | null
   speedIndexMs: number | null
   tbtMs: number | null
+  serverResponseMs: number | null
+  fieldLcpMs: number | null
+  fieldInpMs: number | null
+  fieldCls: number | null
+  fieldFcpMs: number | null
+  fieldTtfbMs: number | null
   durationMs: number | null
+  sampleCount: number | null
 }
 
 export type PagespeedRunSumAggregateOutputType = {
@@ -47,13 +52,18 @@ export type PagespeedRunSumAggregateOutputType = {
   bestPracticesScore: number | null
   seoScore: number | null
   lcpMs: number | null
-  inpMs: number | null
   cls: number | null
   fcpMs: number | null
-  ttfbMs: number | null
   speedIndexMs: number | null
   tbtMs: number | null
+  serverResponseMs: number | null
+  fieldLcpMs: number | null
+  fieldInpMs: number | null
+  fieldCls: number | null
+  fieldFcpMs: number | null
+  fieldTtfbMs: number | null
   durationMs: number | null
+  sampleCount: number | null
 }
 
 export type PagespeedRunMinAggregateOutputType = {
@@ -69,15 +79,24 @@ export type PagespeedRunMinAggregateOutputType = {
   bestPracticesScore: number | null
   seoScore: number | null
   lcpMs: number | null
-  inpMs: number | null
   cls: number | null
   fcpMs: number | null
-  ttfbMs: number | null
   speedIndexMs: number | null
   tbtMs: number | null
+  serverResponseMs: number | null
+  fieldLcpMs: number | null
+  fieldInpMs: number | null
+  fieldCls: number | null
+  fieldFcpMs: number | null
+  fieldTtfbMs: number | null
+  fieldScope: $Enums.FieldScope | null
   cruxOverallCategory: string | null
   durationMs: number | null
   analyzedUrl: string | null
+  scheduledFor: Date | null
+  sampleCount: number | null
+  lighthouseVersion: string | null
+  fetchTime: Date | null
   executedAt: Date | null
 }
 
@@ -94,15 +113,24 @@ export type PagespeedRunMaxAggregateOutputType = {
   bestPracticesScore: number | null
   seoScore: number | null
   lcpMs: number | null
-  inpMs: number | null
   cls: number | null
   fcpMs: number | null
-  ttfbMs: number | null
   speedIndexMs: number | null
   tbtMs: number | null
+  serverResponseMs: number | null
+  fieldLcpMs: number | null
+  fieldInpMs: number | null
+  fieldCls: number | null
+  fieldFcpMs: number | null
+  fieldTtfbMs: number | null
+  fieldScope: $Enums.FieldScope | null
   cruxOverallCategory: string | null
   durationMs: number | null
   analyzedUrl: string | null
+  scheduledFor: Date | null
+  sampleCount: number | null
+  lighthouseVersion: string | null
+  fetchTime: Date | null
   executedAt: Date | null
 }
 
@@ -119,16 +147,27 @@ export type PagespeedRunCountAggregateOutputType = {
   bestPracticesScore: number
   seoScore: number
   lcpMs: number
-  inpMs: number
   cls: number
   fcpMs: number
-  ttfbMs: number
   speedIndexMs: number
   tbtMs: number
+  serverResponseMs: number
+  fieldLcpMs: number
+  fieldInpMs: number
+  fieldCls: number
+  fieldFcpMs: number
+  fieldTtfbMs: number
+  fieldScope: number
   cruxOverallCategory: number
   opportunitiesJson: number
   durationMs: number
   analyzedUrl: number
+  scheduledFor: number
+  sampleCount: number
+  samplesJson: number
+  lighthouseVersion: number
+  fetchTime: number
+  runWarnings: number
   executedAt: number
   _all: number
 }
@@ -140,13 +179,18 @@ export type PagespeedRunAvgAggregateInputType = {
   bestPracticesScore?: true
   seoScore?: true
   lcpMs?: true
-  inpMs?: true
   cls?: true
   fcpMs?: true
-  ttfbMs?: true
   speedIndexMs?: true
   tbtMs?: true
+  serverResponseMs?: true
+  fieldLcpMs?: true
+  fieldInpMs?: true
+  fieldCls?: true
+  fieldFcpMs?: true
+  fieldTtfbMs?: true
   durationMs?: true
+  sampleCount?: true
 }
 
 export type PagespeedRunSumAggregateInputType = {
@@ -155,13 +199,18 @@ export type PagespeedRunSumAggregateInputType = {
   bestPracticesScore?: true
   seoScore?: true
   lcpMs?: true
-  inpMs?: true
   cls?: true
   fcpMs?: true
-  ttfbMs?: true
   speedIndexMs?: true
   tbtMs?: true
+  serverResponseMs?: true
+  fieldLcpMs?: true
+  fieldInpMs?: true
+  fieldCls?: true
+  fieldFcpMs?: true
+  fieldTtfbMs?: true
   durationMs?: true
+  sampleCount?: true
 }
 
 export type PagespeedRunMinAggregateInputType = {
@@ -177,15 +226,24 @@ export type PagespeedRunMinAggregateInputType = {
   bestPracticesScore?: true
   seoScore?: true
   lcpMs?: true
-  inpMs?: true
   cls?: true
   fcpMs?: true
-  ttfbMs?: true
   speedIndexMs?: true
   tbtMs?: true
+  serverResponseMs?: true
+  fieldLcpMs?: true
+  fieldInpMs?: true
+  fieldCls?: true
+  fieldFcpMs?: true
+  fieldTtfbMs?: true
+  fieldScope?: true
   cruxOverallCategory?: true
   durationMs?: true
   analyzedUrl?: true
+  scheduledFor?: true
+  sampleCount?: true
+  lighthouseVersion?: true
+  fetchTime?: true
   executedAt?: true
 }
 
@@ -202,15 +260,24 @@ export type PagespeedRunMaxAggregateInputType = {
   bestPracticesScore?: true
   seoScore?: true
   lcpMs?: true
-  inpMs?: true
   cls?: true
   fcpMs?: true
-  ttfbMs?: true
   speedIndexMs?: true
   tbtMs?: true
+  serverResponseMs?: true
+  fieldLcpMs?: true
+  fieldInpMs?: true
+  fieldCls?: true
+  fieldFcpMs?: true
+  fieldTtfbMs?: true
+  fieldScope?: true
   cruxOverallCategory?: true
   durationMs?: true
   analyzedUrl?: true
+  scheduledFor?: true
+  sampleCount?: true
+  lighthouseVersion?: true
+  fetchTime?: true
   executedAt?: true
 }
 
@@ -227,16 +294,27 @@ export type PagespeedRunCountAggregateInputType = {
   bestPracticesScore?: true
   seoScore?: true
   lcpMs?: true
-  inpMs?: true
   cls?: true
   fcpMs?: true
-  ttfbMs?: true
   speedIndexMs?: true
   tbtMs?: true
+  serverResponseMs?: true
+  fieldLcpMs?: true
+  fieldInpMs?: true
+  fieldCls?: true
+  fieldFcpMs?: true
+  fieldTtfbMs?: true
+  fieldScope?: true
   cruxOverallCategory?: true
   opportunitiesJson?: true
   durationMs?: true
   analyzedUrl?: true
+  scheduledFor?: true
+  sampleCount?: true
+  samplesJson?: true
+  lighthouseVersion?: true
+  fetchTime?: true
+  runWarnings?: true
   executedAt?: true
   _all?: true
 }
@@ -340,16 +418,27 @@ export type PagespeedRunGroupByOutputType = {
   bestPracticesScore: number | null
   seoScore: number | null
   lcpMs: number | null
-  inpMs: number | null
   cls: number | null
   fcpMs: number | null
-  ttfbMs: number | null
   speedIndexMs: number | null
   tbtMs: number | null
+  serverResponseMs: number | null
+  fieldLcpMs: number | null
+  fieldInpMs: number | null
+  fieldCls: number | null
+  fieldFcpMs: number | null
+  fieldTtfbMs: number | null
+  fieldScope: $Enums.FieldScope | null
   cruxOverallCategory: string | null
   opportunitiesJson: runtime.JsonValue | null
   durationMs: number | null
   analyzedUrl: string | null
+  scheduledFor: Date | null
+  sampleCount: number
+  samplesJson: runtime.JsonValue | null
+  lighthouseVersion: string | null
+  fetchTime: Date | null
+  runWarnings: runtime.JsonValue | null
   executedAt: Date
   _count: PagespeedRunCountAggregateOutputType | null
   _avg: PagespeedRunAvgAggregateOutputType | null
@@ -389,16 +478,27 @@ export type PagespeedRunWhereInput = {
   bestPracticesScore?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   seoScore?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   lcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
-  inpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   cls?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   fcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
-  ttfbMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   speedIndexMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   tbtMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  serverResponseMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldLcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldInpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldCls?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldFcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldTtfbMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldScope?: Prisma.EnumFieldScopeNullableFilter<"PagespeedRun"> | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   analyzedUrl?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
+  scheduledFor?: Prisma.DateTimeNullableFilter<"PagespeedRun"> | Date | string | null
+  sampleCount?: Prisma.IntFilter<"PagespeedRun"> | number
+  samplesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
+  lighthouseVersion?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
+  fetchTime?: Prisma.DateTimeNullableFilter<"PagespeedRun"> | Date | string | null
+  runWarnings?: Prisma.JsonNullableFilter<"PagespeedRun">
   executedAt?: Prisma.DateTimeFilter<"PagespeedRun"> | Date | string
   item?: Prisma.XOR<Prisma.MonitoredItemScalarRelationFilter, Prisma.MonitoredItemWhereInput>
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
@@ -417,16 +517,27 @@ export type PagespeedRunOrderByWithRelationInput = {
   bestPracticesScore?: Prisma.SortOrderInput | Prisma.SortOrder
   seoScore?: Prisma.SortOrderInput | Prisma.SortOrder
   lcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
-  inpMs?: Prisma.SortOrderInput | Prisma.SortOrder
   cls?: Prisma.SortOrderInput | Prisma.SortOrder
   fcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
-  ttfbMs?: Prisma.SortOrderInput | Prisma.SortOrder
   speedIndexMs?: Prisma.SortOrderInput | Prisma.SortOrder
   tbtMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  serverResponseMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldLcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldInpMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldCls?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldFcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldTtfbMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldScope?: Prisma.SortOrderInput | Prisma.SortOrder
   cruxOverallCategory?: Prisma.SortOrderInput | Prisma.SortOrder
   opportunitiesJson?: Prisma.SortOrderInput | Prisma.SortOrder
   durationMs?: Prisma.SortOrderInput | Prisma.SortOrder
   analyzedUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrderInput | Prisma.SortOrder
+  sampleCount?: Prisma.SortOrder
+  samplesJson?: Prisma.SortOrderInput | Prisma.SortOrder
+  lighthouseVersion?: Prisma.SortOrderInput | Prisma.SortOrder
+  fetchTime?: Prisma.SortOrderInput | Prisma.SortOrder
+  runWarnings?: Prisma.SortOrderInput | Prisma.SortOrder
   executedAt?: Prisma.SortOrder
   item?: Prisma.MonitoredItemOrderByWithRelationInput
   project?: Prisma.ProjectOrderByWithRelationInput
@@ -448,16 +559,27 @@ export type PagespeedRunWhereUniqueInput = Prisma.AtLeast<{
   bestPracticesScore?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   seoScore?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   lcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
-  inpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   cls?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   fcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
-  ttfbMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   speedIndexMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   tbtMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  serverResponseMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldLcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldInpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldCls?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldFcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldTtfbMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldScope?: Prisma.EnumFieldScopeNullableFilter<"PagespeedRun"> | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   analyzedUrl?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
+  scheduledFor?: Prisma.DateTimeNullableFilter<"PagespeedRun"> | Date | string | null
+  sampleCount?: Prisma.IntFilter<"PagespeedRun"> | number
+  samplesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
+  lighthouseVersion?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
+  fetchTime?: Prisma.DateTimeNullableFilter<"PagespeedRun"> | Date | string | null
+  runWarnings?: Prisma.JsonNullableFilter<"PagespeedRun">
   executedAt?: Prisma.DateTimeFilter<"PagespeedRun"> | Date | string
   item?: Prisma.XOR<Prisma.MonitoredItemScalarRelationFilter, Prisma.MonitoredItemWhereInput>
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
@@ -476,16 +598,27 @@ export type PagespeedRunOrderByWithAggregationInput = {
   bestPracticesScore?: Prisma.SortOrderInput | Prisma.SortOrder
   seoScore?: Prisma.SortOrderInput | Prisma.SortOrder
   lcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
-  inpMs?: Prisma.SortOrderInput | Prisma.SortOrder
   cls?: Prisma.SortOrderInput | Prisma.SortOrder
   fcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
-  ttfbMs?: Prisma.SortOrderInput | Prisma.SortOrder
   speedIndexMs?: Prisma.SortOrderInput | Prisma.SortOrder
   tbtMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  serverResponseMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldLcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldInpMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldCls?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldFcpMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldTtfbMs?: Prisma.SortOrderInput | Prisma.SortOrder
+  fieldScope?: Prisma.SortOrderInput | Prisma.SortOrder
   cruxOverallCategory?: Prisma.SortOrderInput | Prisma.SortOrder
   opportunitiesJson?: Prisma.SortOrderInput | Prisma.SortOrder
   durationMs?: Prisma.SortOrderInput | Prisma.SortOrder
   analyzedUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrderInput | Prisma.SortOrder
+  sampleCount?: Prisma.SortOrder
+  samplesJson?: Prisma.SortOrderInput | Prisma.SortOrder
+  lighthouseVersion?: Prisma.SortOrderInput | Prisma.SortOrder
+  fetchTime?: Prisma.SortOrderInput | Prisma.SortOrder
+  runWarnings?: Prisma.SortOrderInput | Prisma.SortOrder
   executedAt?: Prisma.SortOrder
   _count?: Prisma.PagespeedRunCountOrderByAggregateInput
   _avg?: Prisma.PagespeedRunAvgOrderByAggregateInput
@@ -510,16 +643,27 @@ export type PagespeedRunScalarWhereWithAggregatesInput = {
   bestPracticesScore?: Prisma.IntNullableWithAggregatesFilter<"PagespeedRun"> | number | null
   seoScore?: Prisma.IntNullableWithAggregatesFilter<"PagespeedRun"> | number | null
   lcpMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
-  inpMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
   cls?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
   fcpMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
-  ttfbMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
   speedIndexMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
   tbtMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  serverResponseMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  fieldLcpMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  fieldInpMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  fieldCls?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  fieldFcpMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  fieldTtfbMs?: Prisma.FloatNullableWithAggregatesFilter<"PagespeedRun"> | number | null
+  fieldScope?: Prisma.EnumFieldScopeNullableWithAggregatesFilter<"PagespeedRun"> | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.StringNullableWithAggregatesFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableWithAggregatesFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableWithAggregatesFilter<"PagespeedRun"> | number | null
   analyzedUrl?: Prisma.StringNullableWithAggregatesFilter<"PagespeedRun"> | string | null
+  scheduledFor?: Prisma.DateTimeNullableWithAggregatesFilter<"PagespeedRun"> | Date | string | null
+  sampleCount?: Prisma.IntWithAggregatesFilter<"PagespeedRun"> | number
+  samplesJson?: Prisma.JsonNullableWithAggregatesFilter<"PagespeedRun">
+  lighthouseVersion?: Prisma.StringNullableWithAggregatesFilter<"PagespeedRun"> | string | null
+  fetchTime?: Prisma.DateTimeNullableWithAggregatesFilter<"PagespeedRun"> | Date | string | null
+  runWarnings?: Prisma.JsonNullableWithAggregatesFilter<"PagespeedRun">
   executedAt?: Prisma.DateTimeWithAggregatesFilter<"PagespeedRun"> | Date | string
 }
 
@@ -534,16 +678,27 @@ export type PagespeedRunCreateInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
   item: Prisma.MonitoredItemCreateNestedOneWithoutRunsInput
   project: Prisma.ProjectCreateNestedOneWithoutRunsInput
@@ -562,16 +717,27 @@ export type PagespeedRunUncheckedCreateInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
 }
 
@@ -586,16 +752,27 @@ export type PagespeedRunUpdateInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   item?: Prisma.MonitoredItemUpdateOneRequiredWithoutRunsNestedInput
   project?: Prisma.ProjectUpdateOneRequiredWithoutRunsNestedInput
@@ -614,16 +791,27 @@ export type PagespeedRunUncheckedUpdateInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -640,16 +828,27 @@ export type PagespeedRunCreateManyInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
 }
 
@@ -664,16 +863,27 @@ export type PagespeedRunUpdateManyMutationInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -690,16 +900,27 @@ export type PagespeedRunUncheckedUpdateManyInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -726,16 +947,27 @@ export type PagespeedRunCountOrderByAggregateInput = {
   bestPracticesScore?: Prisma.SortOrder
   seoScore?: Prisma.SortOrder
   lcpMs?: Prisma.SortOrder
-  inpMs?: Prisma.SortOrder
   cls?: Prisma.SortOrder
   fcpMs?: Prisma.SortOrder
-  ttfbMs?: Prisma.SortOrder
   speedIndexMs?: Prisma.SortOrder
   tbtMs?: Prisma.SortOrder
+  serverResponseMs?: Prisma.SortOrder
+  fieldLcpMs?: Prisma.SortOrder
+  fieldInpMs?: Prisma.SortOrder
+  fieldCls?: Prisma.SortOrder
+  fieldFcpMs?: Prisma.SortOrder
+  fieldTtfbMs?: Prisma.SortOrder
+  fieldScope?: Prisma.SortOrder
   cruxOverallCategory?: Prisma.SortOrder
   opportunitiesJson?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
   analyzedUrl?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrder
+  sampleCount?: Prisma.SortOrder
+  samplesJson?: Prisma.SortOrder
+  lighthouseVersion?: Prisma.SortOrder
+  fetchTime?: Prisma.SortOrder
+  runWarnings?: Prisma.SortOrder
   executedAt?: Prisma.SortOrder
 }
 
@@ -745,13 +977,18 @@ export type PagespeedRunAvgOrderByAggregateInput = {
   bestPracticesScore?: Prisma.SortOrder
   seoScore?: Prisma.SortOrder
   lcpMs?: Prisma.SortOrder
-  inpMs?: Prisma.SortOrder
   cls?: Prisma.SortOrder
   fcpMs?: Prisma.SortOrder
-  ttfbMs?: Prisma.SortOrder
   speedIndexMs?: Prisma.SortOrder
   tbtMs?: Prisma.SortOrder
+  serverResponseMs?: Prisma.SortOrder
+  fieldLcpMs?: Prisma.SortOrder
+  fieldInpMs?: Prisma.SortOrder
+  fieldCls?: Prisma.SortOrder
+  fieldFcpMs?: Prisma.SortOrder
+  fieldTtfbMs?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
+  sampleCount?: Prisma.SortOrder
 }
 
 export type PagespeedRunMaxOrderByAggregateInput = {
@@ -767,15 +1004,24 @@ export type PagespeedRunMaxOrderByAggregateInput = {
   bestPracticesScore?: Prisma.SortOrder
   seoScore?: Prisma.SortOrder
   lcpMs?: Prisma.SortOrder
-  inpMs?: Prisma.SortOrder
   cls?: Prisma.SortOrder
   fcpMs?: Prisma.SortOrder
-  ttfbMs?: Prisma.SortOrder
   speedIndexMs?: Prisma.SortOrder
   tbtMs?: Prisma.SortOrder
+  serverResponseMs?: Prisma.SortOrder
+  fieldLcpMs?: Prisma.SortOrder
+  fieldInpMs?: Prisma.SortOrder
+  fieldCls?: Prisma.SortOrder
+  fieldFcpMs?: Prisma.SortOrder
+  fieldTtfbMs?: Prisma.SortOrder
+  fieldScope?: Prisma.SortOrder
   cruxOverallCategory?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
   analyzedUrl?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrder
+  sampleCount?: Prisma.SortOrder
+  lighthouseVersion?: Prisma.SortOrder
+  fetchTime?: Prisma.SortOrder
   executedAt?: Prisma.SortOrder
 }
 
@@ -792,15 +1038,24 @@ export type PagespeedRunMinOrderByAggregateInput = {
   bestPracticesScore?: Prisma.SortOrder
   seoScore?: Prisma.SortOrder
   lcpMs?: Prisma.SortOrder
-  inpMs?: Prisma.SortOrder
   cls?: Prisma.SortOrder
   fcpMs?: Prisma.SortOrder
-  ttfbMs?: Prisma.SortOrder
   speedIndexMs?: Prisma.SortOrder
   tbtMs?: Prisma.SortOrder
+  serverResponseMs?: Prisma.SortOrder
+  fieldLcpMs?: Prisma.SortOrder
+  fieldInpMs?: Prisma.SortOrder
+  fieldCls?: Prisma.SortOrder
+  fieldFcpMs?: Prisma.SortOrder
+  fieldTtfbMs?: Prisma.SortOrder
+  fieldScope?: Prisma.SortOrder
   cruxOverallCategory?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
   analyzedUrl?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrder
+  sampleCount?: Prisma.SortOrder
+  lighthouseVersion?: Prisma.SortOrder
+  fetchTime?: Prisma.SortOrder
   executedAt?: Prisma.SortOrder
 }
 
@@ -810,13 +1065,18 @@ export type PagespeedRunSumOrderByAggregateInput = {
   bestPracticesScore?: Prisma.SortOrder
   seoScore?: Prisma.SortOrder
   lcpMs?: Prisma.SortOrder
-  inpMs?: Prisma.SortOrder
   cls?: Prisma.SortOrder
   fcpMs?: Prisma.SortOrder
-  ttfbMs?: Prisma.SortOrder
   speedIndexMs?: Prisma.SortOrder
   tbtMs?: Prisma.SortOrder
+  serverResponseMs?: Prisma.SortOrder
+  fieldLcpMs?: Prisma.SortOrder
+  fieldInpMs?: Prisma.SortOrder
+  fieldCls?: Prisma.SortOrder
+  fieldFcpMs?: Prisma.SortOrder
+  fieldTtfbMs?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
+  sampleCount?: Prisma.SortOrder
 }
 
 export type PagespeedRunCreateNestedManyWithoutProjectInput = {
@@ -931,6 +1191,18 @@ export type NullableFloatFieldUpdateOperationsInput = {
   divide?: number
 }
 
+export type NullableEnumFieldScopeFieldUpdateOperationsInput = {
+  set?: $Enums.FieldScope | null
+}
+
+export type IntFieldUpdateOperationsInput = {
+  set?: number
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
 export type PagespeedRunCreateWithoutProjectInput = {
   id?: string
   strategy: $Enums.RunStrategy
@@ -942,16 +1214,27 @@ export type PagespeedRunCreateWithoutProjectInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
   item: Prisma.MonitoredItemCreateNestedOneWithoutRunsInput
 }
@@ -968,16 +1251,27 @@ export type PagespeedRunUncheckedCreateWithoutProjectInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
 }
 
@@ -1023,16 +1317,27 @@ export type PagespeedRunScalarWhereInput = {
   bestPracticesScore?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   seoScore?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   lcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
-  inpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   cls?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   fcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
-  ttfbMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   speedIndexMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
   tbtMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  serverResponseMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldLcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldInpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldCls?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldFcpMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldTtfbMs?: Prisma.FloatNullableFilter<"PagespeedRun"> | number | null
+  fieldScope?: Prisma.EnumFieldScopeNullableFilter<"PagespeedRun"> | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
   opportunitiesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
   durationMs?: Prisma.IntNullableFilter<"PagespeedRun"> | number | null
   analyzedUrl?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
+  scheduledFor?: Prisma.DateTimeNullableFilter<"PagespeedRun"> | Date | string | null
+  sampleCount?: Prisma.IntFilter<"PagespeedRun"> | number
+  samplesJson?: Prisma.JsonNullableFilter<"PagespeedRun">
+  lighthouseVersion?: Prisma.StringNullableFilter<"PagespeedRun"> | string | null
+  fetchTime?: Prisma.DateTimeNullableFilter<"PagespeedRun"> | Date | string | null
+  runWarnings?: Prisma.JsonNullableFilter<"PagespeedRun">
   executedAt?: Prisma.DateTimeFilter<"PagespeedRun"> | Date | string
 }
 
@@ -1047,16 +1352,27 @@ export type PagespeedRunCreateWithoutItemInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
   project: Prisma.ProjectCreateNestedOneWithoutRunsInput
 }
@@ -1073,16 +1389,27 @@ export type PagespeedRunUncheckedCreateWithoutItemInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
 }
 
@@ -1124,16 +1451,27 @@ export type PagespeedRunCreateManyProjectInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
 }
 
@@ -1148,16 +1486,27 @@ export type PagespeedRunUpdateWithoutProjectInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   item?: Prisma.MonitoredItemUpdateOneRequiredWithoutRunsNestedInput
 }
@@ -1174,16 +1523,27 @@ export type PagespeedRunUncheckedUpdateWithoutProjectInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1199,16 +1559,27 @@ export type PagespeedRunUncheckedUpdateManyWithoutProjectInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1224,16 +1595,27 @@ export type PagespeedRunCreateManyItemInput = {
   bestPracticesScore?: number | null
   seoScore?: number | null
   lcpMs?: number | null
-  inpMs?: number | null
   cls?: number | null
   fcpMs?: number | null
-  ttfbMs?: number | null
   speedIndexMs?: number | null
   tbtMs?: number | null
+  serverResponseMs?: number | null
+  fieldLcpMs?: number | null
+  fieldInpMs?: number | null
+  fieldCls?: number | null
+  fieldFcpMs?: number | null
+  fieldTtfbMs?: number | null
+  fieldScope?: $Enums.FieldScope | null
   cruxOverallCategory?: string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: number | null
   analyzedUrl?: string | null
+  scheduledFor?: Date | string | null
+  sampleCount?: number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: string | null
+  fetchTime?: Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Date | string
 }
 
@@ -1248,16 +1630,27 @@ export type PagespeedRunUpdateWithoutItemInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   project?: Prisma.ProjectUpdateOneRequiredWithoutRunsNestedInput
 }
@@ -1274,16 +1667,27 @@ export type PagespeedRunUncheckedUpdateWithoutItemInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1299,16 +1703,27 @@ export type PagespeedRunUncheckedUpdateManyWithoutItemInput = {
   bestPracticesScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   seoScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  inpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   cls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   fcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
-  ttfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   speedIndexMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   tbtMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  serverResponseMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldLcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldInpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldCls?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldFcpMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldTtfbMs?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  fieldScope?: Prisma.NullableEnumFieldScopeFieldUpdateOperationsInput | $Enums.FieldScope | null
   cruxOverallCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   opportunitiesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   analyzedUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sampleCount?: Prisma.IntFieldUpdateOperationsInput | number
+  samplesJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  lighthouseVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fetchTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runWarnings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -1327,16 +1742,27 @@ export type PagespeedRunSelect<ExtArgs extends runtime.Types.Extensions.Internal
   bestPracticesScore?: boolean
   seoScore?: boolean
   lcpMs?: boolean
-  inpMs?: boolean
   cls?: boolean
   fcpMs?: boolean
-  ttfbMs?: boolean
   speedIndexMs?: boolean
   tbtMs?: boolean
+  serverResponseMs?: boolean
+  fieldLcpMs?: boolean
+  fieldInpMs?: boolean
+  fieldCls?: boolean
+  fieldFcpMs?: boolean
+  fieldTtfbMs?: boolean
+  fieldScope?: boolean
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
   analyzedUrl?: boolean
+  scheduledFor?: boolean
+  sampleCount?: boolean
+  samplesJson?: boolean
+  lighthouseVersion?: boolean
+  fetchTime?: boolean
+  runWarnings?: boolean
   executedAt?: boolean
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1355,16 +1781,27 @@ export type PagespeedRunSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   bestPracticesScore?: boolean
   seoScore?: boolean
   lcpMs?: boolean
-  inpMs?: boolean
   cls?: boolean
   fcpMs?: boolean
-  ttfbMs?: boolean
   speedIndexMs?: boolean
   tbtMs?: boolean
+  serverResponseMs?: boolean
+  fieldLcpMs?: boolean
+  fieldInpMs?: boolean
+  fieldCls?: boolean
+  fieldFcpMs?: boolean
+  fieldTtfbMs?: boolean
+  fieldScope?: boolean
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
   analyzedUrl?: boolean
+  scheduledFor?: boolean
+  sampleCount?: boolean
+  samplesJson?: boolean
+  lighthouseVersion?: boolean
+  fetchTime?: boolean
+  runWarnings?: boolean
   executedAt?: boolean
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1383,16 +1820,27 @@ export type PagespeedRunSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   bestPracticesScore?: boolean
   seoScore?: boolean
   lcpMs?: boolean
-  inpMs?: boolean
   cls?: boolean
   fcpMs?: boolean
-  ttfbMs?: boolean
   speedIndexMs?: boolean
   tbtMs?: boolean
+  serverResponseMs?: boolean
+  fieldLcpMs?: boolean
+  fieldInpMs?: boolean
+  fieldCls?: boolean
+  fieldFcpMs?: boolean
+  fieldTtfbMs?: boolean
+  fieldScope?: boolean
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
   analyzedUrl?: boolean
+  scheduledFor?: boolean
+  sampleCount?: boolean
+  samplesJson?: boolean
+  lighthouseVersion?: boolean
+  fetchTime?: boolean
+  runWarnings?: boolean
   executedAt?: boolean
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1411,20 +1859,31 @@ export type PagespeedRunSelectScalar = {
   bestPracticesScore?: boolean
   seoScore?: boolean
   lcpMs?: boolean
-  inpMs?: boolean
   cls?: boolean
   fcpMs?: boolean
-  ttfbMs?: boolean
   speedIndexMs?: boolean
   tbtMs?: boolean
+  serverResponseMs?: boolean
+  fieldLcpMs?: boolean
+  fieldInpMs?: boolean
+  fieldCls?: boolean
+  fieldFcpMs?: boolean
+  fieldTtfbMs?: boolean
+  fieldScope?: boolean
   cruxOverallCategory?: boolean
   opportunitiesJson?: boolean
   durationMs?: boolean
   analyzedUrl?: boolean
+  scheduledFor?: boolean
+  sampleCount?: boolean
+  samplesJson?: boolean
+  lighthouseVersion?: boolean
+  fetchTime?: boolean
+  runWarnings?: boolean
   executedAt?: boolean
 }
 
-export type PagespeedRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "itemId" | "projectId" | "strategy" | "triggerType" | "status" | "errorMessage" | "performanceScore" | "accessibilityScore" | "bestPracticesScore" | "seoScore" | "lcpMs" | "inpMs" | "cls" | "fcpMs" | "ttfbMs" | "speedIndexMs" | "tbtMs" | "cruxOverallCategory" | "opportunitiesJson" | "durationMs" | "analyzedUrl" | "executedAt", ExtArgs["result"]["pagespeedRun"]>
+export type PagespeedRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "itemId" | "projectId" | "strategy" | "triggerType" | "status" | "errorMessage" | "performanceScore" | "accessibilityScore" | "bestPracticesScore" | "seoScore" | "lcpMs" | "cls" | "fcpMs" | "speedIndexMs" | "tbtMs" | "serverResponseMs" | "fieldLcpMs" | "fieldInpMs" | "fieldCls" | "fieldFcpMs" | "fieldTtfbMs" | "fieldScope" | "cruxOverallCategory" | "opportunitiesJson" | "durationMs" | "analyzedUrl" | "scheduledFor" | "sampleCount" | "samplesJson" | "lighthouseVersion" | "fetchTime" | "runWarnings" | "executedAt", ExtArgs["result"]["pagespeedRun"]>
 export type PagespeedRunInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   item?: boolean | Prisma.MonitoredItemDefaultArgs<ExtArgs>
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -1456,13 +1915,30 @@ export type $PagespeedRunPayload<ExtArgs extends runtime.Types.Extensions.Intern
     accessibilityScore: number | null
     bestPracticesScore: number | null
     seoScore: number | null
+    /**
+     * Lab (Lighthouse) metrics of the stored (median) sample.
+     */
     lcpMs: number | null
-    inpMs: number | null
     cls: number | null
     fcpMs: number | null
-    ttfbMs: number | null
     speedIndexMs: number | null
     tbtMs: number | null
+    /**
+     * Lab audit `server-response-time` (formerly mislabelled `ttfbMs`).
+     */
+    serverResponseMs: number | null
+    /**
+     * Field (CrUX, 28 days, p75) metrics; scope says whether they describe the URL or its origin.
+     */
+    fieldLcpMs: number | null
+    fieldInpMs: number | null
+    fieldCls: number | null
+    fieldFcpMs: number | null
+    fieldTtfbMs: number | null
+    /**
+     * Null on runs collected before field scope was recorded (scope unknown).
+     */
+    fieldScope: $Enums.FieldScope | null
     cruxOverallCategory: string | null
     opportunitiesJson: runtime.JsonValue | null
     durationMs: number | null
@@ -1471,6 +1947,24 @@ export type $PagespeedRunPayload<ExtArgs extends runtime.Types.Extensions.Intern
      * Null only on rows created before this column existed.
      */
     analyzedUrl: string | null
+    /**
+     * Cron tick this run belongs to; null for manual runs and rows created before the queue.
+     */
+    scheduledFor: Date | null
+    /**
+     * PSI executions behind this run; the stored metrics are the median one's.
+     */
+    sampleCount: number
+    /**
+     * Per-sample summary (scores, lab metrics, fetchTime), in collection order.
+     */
+    samplesJson: runtime.JsonValue | null
+    lighthouseVersion: string | null
+    /**
+     * When Google ran the stored analysis (lighthouseResult.fetchTime).
+     */
+    fetchTime: Date | null
+    runWarnings: runtime.JsonValue | null
     executedAt: Date
   }, ExtArgs["result"]["pagespeedRun"]>
   composites: {}
@@ -1909,16 +2403,27 @@ export interface PagespeedRunFieldRefs {
   readonly bestPracticesScore: Prisma.FieldRef<"PagespeedRun", 'Int'>
   readonly seoScore: Prisma.FieldRef<"PagespeedRun", 'Int'>
   readonly lcpMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
-  readonly inpMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
   readonly cls: Prisma.FieldRef<"PagespeedRun", 'Float'>
   readonly fcpMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
-  readonly ttfbMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
   readonly speedIndexMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
   readonly tbtMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
+  readonly serverResponseMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
+  readonly fieldLcpMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
+  readonly fieldInpMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
+  readonly fieldCls: Prisma.FieldRef<"PagespeedRun", 'Float'>
+  readonly fieldFcpMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
+  readonly fieldTtfbMs: Prisma.FieldRef<"PagespeedRun", 'Float'>
+  readonly fieldScope: Prisma.FieldRef<"PagespeedRun", 'FieldScope'>
   readonly cruxOverallCategory: Prisma.FieldRef<"PagespeedRun", 'String'>
   readonly opportunitiesJson: Prisma.FieldRef<"PagespeedRun", 'Json'>
   readonly durationMs: Prisma.FieldRef<"PagespeedRun", 'Int'>
   readonly analyzedUrl: Prisma.FieldRef<"PagespeedRun", 'String'>
+  readonly scheduledFor: Prisma.FieldRef<"PagespeedRun", 'DateTime'>
+  readonly sampleCount: Prisma.FieldRef<"PagespeedRun", 'Int'>
+  readonly samplesJson: Prisma.FieldRef<"PagespeedRun", 'Json'>
+  readonly lighthouseVersion: Prisma.FieldRef<"PagespeedRun", 'String'>
+  readonly fetchTime: Prisma.FieldRef<"PagespeedRun", 'DateTime'>
+  readonly runWarnings: Prisma.FieldRef<"PagespeedRun", 'Json'>
   readonly executedAt: Prisma.FieldRef<"PagespeedRun", 'DateTime'>
 }
     

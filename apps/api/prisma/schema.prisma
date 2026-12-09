@@ -37,6 +37,14 @@ enum ItemStatus {
   SUCCESS
   ERROR
   RUNNING
+  /// At least one collection of the item is waiting in the queue.
+  QUEUED
+}
+
+/// Whether a run's field (CrUX) data describes the URL itself or its whole origin.
+enum FieldScope {
+  URL
+  ORIGIN
 }
 
 enum UsageSource {
@@ -153,19 +161,38 @@ model PagespeedRun {
   accessibilityScore  Int?
   bestPracticesScore  Int?
   seoScore            Int?
+  /// Lab (Lighthouse) metrics of the stored (median) sample.
   lcpMs               Float?
-  inpMs               Float?
   cls                 Float?
   fcpMs               Float?
-  ttfbMs              Float?
   speedIndexMs        Float?
   tbtMs               Float?
+  /// Lab audit `server-response-time` (formerly mislabelled `ttfbMs`).
+  serverResponseMs    Float?
+  /// Field (CrUX, 28 days, p75) metrics; scope says whether they describe the URL or its origin.
+  fieldLcpMs          Float?
+  fieldInpMs          Float?
+  fieldCls            Float?
+  fieldFcpMs          Float?
+  fieldTtfbMs         Float?
+  /// Null on runs collected before field scope was recorded (scope unknown).
+  fieldScope          FieldScope?
   cruxOverallCategory String?
   opportunitiesJson   Json?
   durationMs          Int?
   /// URL that PageSpeed actually loaded (finalUrl), or the URL sent when the run failed.
   /// Null only on rows created before this column existed.
   analyzedUrl         String?
+  /// Cron tick this run belongs to; null for manual runs and rows created before the queue.
+  scheduledFor        DateTime?
+  /// PSI executions behind this run; the stored metrics are the median one's.
+  sampleCount         Int         @default(1)
+  /// Per-sample summary (scores, lab metrics, fetchTime), in collection order.
+  samplesJson         Json?
+  lighthouseVersion   String?
+  /// When Google ran the stored analysis (lighthouseResult.fetchTime).
+  fetchTime           DateTime?
+  runWarnings         Json?
   executedAt          DateTime    @default(now())
 
   item    MonitoredItem @relation(fields: [itemId], references: [id], onDelete: Cascade)

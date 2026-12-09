@@ -24,6 +24,22 @@ const SCOPE_HINT =
   ' Opcional: projectName ou projectSlug (validados contra o projeto do token; outro projeto = erro de permissão).';
 const PERIOD_HINT =
   ' period: 7d | 30d | 90d | 180d | 365d | custom (com startDate/endDate em YYYY-MM-DD); padrão 30d. Datas no fuso America/Sao_Paulo.';
+const DATA_HINT =
+  ' Laboratório (Lighthouse: notas, LCP, TBT, CLS, FCP, Speed Index) e campo (CrUX, usuários reais em 28 dias: LCP, INP, CLS, FCP, TTFB) vêm sempre separados. Core Web Vitals usa só dados de campo; sem dado de campo o valor é null, nunca preenchido com laboratório. O campo traz `scope`: URL (dados da própria página) ou ORIGIN (site inteiro).';
+const STRATEGY_HINT =
+  ' strategy: mobile | desktop | all (padrão all); "all" devolve Mobile e Desktop separados em `byStrategy`, nunca uma média dos dois.';
+
+/** "Mobile: 3 execuções com sucesso; Desktop: 2" style line from a `byStrategy` object. */
+function perStrategy(
+  byStrategy: Record<string, unknown>,
+  describe: (value: Record<string, unknown>) => string,
+): string {
+  const names: Record<string, string> = { mobile: 'Mobile', desktop: 'Desktop' };
+  return Object.entries(byStrategy)
+    .map(([k, v]) => `${names[k] ?? k}: ${describe(v as Record<string, unknown>)}`)
+    .join('; ');
+}
+
 const READ_ONLY = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -96,7 +112,9 @@ export function createMcpServer(ctx: McpToolContext, log: Logger = console): Mcp
     {
       title: 'Resumo do projeto',
       description:
-        'Médias de performance/acessibilidade/boas práticas/SEO e Core Web Vitals (LCP, INP, CLS, FCP, TTFB, com status good/needs-improvement/poor) do projeto no período, comparação (delta) com o período anterior de mesma duração, médias por URL e quantidade de itens. strategy: mobile | desktop | all (padrão all).' +
+        'Resumo do projeto no período, por estratégia (`byStrategy.mobile` / `byStrategy.desktop`): médias de laboratório (performance, acessibilidade, boas práticas, SEO e métricas Lighthouse) e de campo, comparação (delta) com o período anterior de mesma duração, Core Web Vitals (LCP, INP, CLS, FCP, TTFB com status good/needs-improvement/poor) e médias por URL; mais a quantidade de itens.' +
+        DATA_HINT +
+        STRATEGY_HINT +
         PERIOD_HINT +
         SCOPE_HINT,
       inputSchema: getProjectSummaryArgsSchema,
@@ -108,7 +126,10 @@ export function createMcpServer(ctx: McpToolContext, log: Logger = console): Mcp
         args,
         getProjectSummary,
         (d) =>
-          `Resumo do projeto ${label}: ${String(d.runsCount)} execuções com sucesso no período.`,
+          `Resumo do projeto ${label}: ${perStrategy(
+            d.byStrategy as Record<string, unknown>,
+            (v) => `${String(v.runsCount)} execuções com sucesso`,
+          )} no período.`,
       ),
   );
 
@@ -117,7 +138,8 @@ export function createMcpServer(ctx: McpToolContext, log: Logger = console): Mcp
     {
       title: 'Listar URLs monitoradas',
       description:
-        'Lista todas as URLs (itens) do projeto com id, status ativo/pausado, expressão cron, resumo do agendamento, fuso, próxima execução, último status e o resultado mais recente de cada estratégia (mobile/desktop).' +
+        'Lista todas as URLs (itens) do projeto com id, status ativo/pausado, expressão cron, resumo do agendamento, fuso, próxima execução, último status (QUEUED = na fila de coletas) e o resultado mais recente de cada estratégia (mobile/desktop): `scores`, `lab`, `field` e `samples` (quantas execuções do PageSpeed a coleta fez, com a menor e a maior nota; as notas são a mediana; null com uma execução só).' +
+        DATA_HINT +
         SCOPE_HINT,
       inputSchema: listProjectItemsArgsSchema,
       annotations: READ_ONLY,
@@ -136,7 +158,8 @@ export function createMcpServer(ctx: McpToolContext, log: Logger = console): Mcp
     {
       title: 'Histórico e diagnósticos de uma URL',
       description:
-        'Série temporal das execuções de uma URL (itemId ou url; até as 200 mais recentes do período, em ordem cronológica) com scores e métricas (LCP, INP, CLS, FCP, TTFB, TBT) para identificar quando houve queda, mais as principais oportunidades do Lighthouse da execução bem-sucedida mais recente de cada estratégia. strategy: mobile | desktop | all.' +
+        'Série temporal das execuções de uma URL (itemId ou url; até as 200 mais recentes do período, em ordem cronológica) para identificar quando houve queda. Cada execução traz `scores`, `lab` (LCP, CLS, FCP, TBT, Speed Index, tempo de resposta do servidor), `field` (scope, LCP, INP, CLS, FCP, TTFB), `samples` (quantidade, nota mínima e máxima das execuções do PageSpeed; a nota é a mediana) e `scheduledFor` (horário agendado do cron). Inclui as principais oportunidades do Lighthouse da execução bem-sucedida mais recente de cada estratégia. strategy: mobile | desktop | all (lista as duas, sem misturar médias).' +
+        DATA_HINT +
         PERIOD_HINT +
         SCOPE_HINT,
       inputSchema: getItemHistoryArgsSchema,
@@ -154,7 +177,9 @@ export function createMcpServer(ctx: McpToolContext, log: Logger = console): Mcp
     {
       title: 'Comparar estratégias ou períodos',
       description:
-        'mode "strategies": compara as médias Mobile vs Desktop de uma URL (itemId ou url obrigatório) no período. mode "periods": compara dois intervalos de datas (baseline e current, cada um com startDate/endDate em YYYY-MM-DD), do projeto inteiro ou de uma URL (itemId/url opcional), apontando em `regressions` as métricas que pioraram (scores menores = pior; LCP, INP, CLS, FCP, TTFB maiores = pior).' +
+        'mode "strategies": compara as médias Mobile vs Desktop de uma URL (itemId ou url obrigatório) no período; cada métrica traz `kind` (lab ou field). mode "periods": compara dois intervalos de datas (baseline e current, cada um com startDate/endDate em YYYY-MM-DD), do projeto inteiro ou de uma URL (itemId/url opcional), por estratégia em `byStrategy`, apontando em `regressions` as métricas que pioraram (scores menores = pior; tempos e CLS maiores = pior). `regressedWebVitals` usa só dados de campo. Valores de campo com escopos diferentes (URL x ORIGIN) não são comparados.' +
+        DATA_HINT +
+        STRATEGY_HINT +
         SCOPE_HINT,
       inputSchema: compareArgsSchema,
       annotations: READ_ONLY,
@@ -163,11 +188,15 @@ export function createMcpServer(ctx: McpToolContext, log: Logger = console): Mcp
       run('compare_strategies_or_periods', args, compareStrategiesOrPeriods, (d) =>
         d.mode === 'strategies'
           ? `Comparação Mobile x Desktop de ${(d.item as { label: string }).label} no projeto ${label}.`
-          : `Comparação de períodos no projeto ${label}: ${
-              (d.regressedWebVitals as string[]).length > 0
-                ? `Web Vitals que pioraram: ${(d.regressedWebVitals as string[]).join(', ')}.`
-                : 'nenhum Web Vital piorou.'
-            }`,
+          : `Comparação de períodos no projeto ${label}: ${perStrategy(
+              d.byStrategy as Record<string, unknown>,
+              (v) => {
+                const regressed = v.regressedWebVitals as string[];
+                return regressed.length > 0
+                  ? `Web Vitals (campo) que pioraram: ${regressed.join(', ')}`
+                  : 'nenhum Web Vital (campo) piorou';
+              },
+            )}.`,
       ),
   );
 

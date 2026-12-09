@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { CalendarDays } from 'lucide-react';
-import type { ItemWithRuns, MetricsStrategy } from '@vitalspulse/shared';
+import type { ItemWithRuns, ScoreStrategy } from '@vitalspulse/shared';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -150,7 +150,7 @@ export function FilterBar({
       />
       <Select
         value={filters.strategy}
-        onValueChange={(v) => patch({ strategy: v as MetricsStrategy })}
+        onValueChange={(v) => patch({ strategy: v as ScoreStrategy })}
       >
         <SelectTrigger size="sm" aria-label="Estratégia" className="w-32">
           <SelectValue />

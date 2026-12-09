@@ -1,52 +1,39 @@
-import { readFileSync } from 'node:fs';
 import cron from 'node-cron';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
 import { resolveReportWindow } from '../src/services/report.js';
-import { createPsiClient } from '../src/services/pagespeed/client.js';
-import { createRunner } from '../src/services/pagespeed/runner.js';
-import { createScheduler, sweepStaleRunning } from '../src/services/scheduler.js';
+import { createRedisConnection } from '../src/services/queue/connection.js';
+import { createCollectQueue, pendingKey, type CollectQueue } from '../src/services/queue/queue.js';
+import { createScheduler } from '../src/services/scheduler.js';
 import { createUser, loginCookie, resetAll } from './support/helpers.js';
+import { destroyTestQueue, makeTestQueue } from './support/queue.js';
 
-const fixture = readFileSync(new URL('./fixtures/psi-mobile.json', import.meta.url), 'utf8');
 const publicLookup = async (host: string) =>
   host === 'internal.example.com'
     ? [{ address: '10.0.0.5', family: 4 }]
     : [{ address: '93.184.216.34', family: 4 }];
 
-let release: (() => void) | undefined;
-let gate: Promise<void> | undefined; // when set, PSI responses wait for release()
-
-const client = createPsiClient({
-  apiKey: 'k',
-  timeoutMs: 1000,
-  fetch: (async () => {
-    if (gate) await gate;
-    return new Response(fixture, { status: 200 });
-  }) as typeof fetch,
-  sleep: async () => undefined,
-  random: () => 0,
-  logger: { warn: () => undefined },
-});
-const runner = createRunner({ client, maxConcurrency: 2, lookup: publicLookup });
+const QUEUE_DOWN = 'Fila indisponível, tente novamente em instantes';
 
 describe('items API', () => {
   let app: FastifyInstance;
   let cookie: string;
   let slug: string;
+  let queue: CollectQueue;
   const scheduler = createScheduler({
-    runItem: (id, o) => runner.runItem(id, o),
+    enqueue: async () => undefined,
     logger: { info: () => undefined, error: () => undefined },
   });
 
   beforeAll(async () => {
+    queue = await makeTestQueue();
     app = await buildApp({
       logger: false,
       loginRateLimitMax: 1000,
       scheduler,
-      runner,
+      queue,
       lookup: publicLookup,
     });
     await app.ready();
@@ -56,16 +43,26 @@ describe('items API', () => {
     const user = await createUser({ email: 'm@example.com', role: 'MEMBER' });
     cookie = await loginCookie(app, 'm@example.com');
     slug = (
-      await prisma.project.create({ data: { name: 'P', slug: 'proj', createdById: user.id, organizationId: user.organizationId } })
+      await prisma.project.create({
+        data: {
+          name: 'P',
+          slug: 'proj',
+          createdById: user.id,
+          organizationId: user.organizationId,
+        },
+      })
     ).slug;
   });
-  afterEach(() => {
+  afterEach(async () => {
     scheduler.stopAll();
-    gate = undefined;
+    await queue.queue.obliterate({ force: true });
+    const keys = await queue.redis.keys(`${queue.name}:*`);
+    if (keys.length > 0) await queue.redis.del(...keys);
   });
   afterAll(async () => {
     await resetAll();
     await app.close();
+    await destroyTestQueue(queue);
     await prisma.$disconnect();
   });
 
@@ -202,6 +199,24 @@ describe('items API', () => {
       expect(scheduler.getJob(item.id)!.getPattern()).toBe('0 */6 * * *');
     });
 
+    it('an edit that keeps the schedule keeps a past nextRunAt (missed ticks stay for reconcile)', async () => {
+      const { item } = await create();
+      const missed = new Date(Date.now() - 30 * 60_000);
+      await prisma.monitoredItem.update({ where: { id: item.id }, data: { nextRunAt: missed } });
+      // The web form sends every field, including the unchanged schedule.
+      const res = await call('PATCH', `/api/items/${item.id}`, {
+        label: 'Nova label',
+        cronExpression: item.cronExpression,
+        timezone: item.timezone,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(Date.parse(res.json().item.nextRunAt)).toBe(missed.getTime());
+      const changed = await call('PATCH', `/api/items/${item.id}`, {
+        cronExpression: '0 */6 * * *',
+      });
+      expect(Date.parse(changed.json().item.nextRunAt)).toBeGreaterThan(Date.now());
+    });
+
     it('pausing removes the job and clears nextRunAt; resuming schedules again', async () => {
       const { item } = await create();
       const paused = await call('PATCH', `/api/items/${item.id}`, { isActive: false });
@@ -240,42 +255,33 @@ describe('items API', () => {
   });
 
   describe('manual run', () => {
-    it('202 RUNNING immediately, 409 while running, then completes in background', async () => {
+    const jobs = () => queue.queue.getJobs(['prioritized', 'waiting', 'delayed', 'active']);
+
+    it('202 QUEUED: enqueues one priority-1 job and marks the item QUEUED', async () => {
       const { item } = await create();
-      gate = new Promise<void>((r) => (release = r));
-      const first = await call('POST', `/api/items/${item.id}/run`);
-      expect(first.statusCode).toBe(202);
-      expect(first.json()).toEqual({ status: 'RUNNING' });
+      const res = await call('POST', `/api/items/${item.id}/run`);
+      expect(res.statusCode).toBe(202);
+      expect(res.json()).toEqual({ status: 'QUEUED' });
 
-      // lock held and RUNNING persisted by the time the 202 arrives (no polling needed)
       const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
-      expect(row.lastStatus).toBe('RUNNING');
-      expect((await call('POST', `/api/items/${item.id}/run`)).statusCode).toBe(409);
-
-      release!();
-      await vi.waitFor(async () => {
-        const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
-        expect(row.lastStatus).toBe('SUCCESS');
-      });
-      expect(await prisma.pagespeedRun.count({ where: { itemId: item.id } })).toBe(2);
+      expect(row.lastStatus).toBe('QUEUED');
+      const all = await jobs();
+      expect(all).toHaveLength(1);
+      expect(all[0]!.opts.priority).toBe(1);
+      expect(all[0]!.data).toMatchObject({ itemId: item.id, trigger: 'MANUAL' });
     });
 
-    it('two concurrent POST /run: exactly one 202 and one 409', async () => {
+    it('repeated clicks do not duplicate: two concurrent POSTs give [202, 202] and one job', async () => {
       const { item } = await create();
-      gate = new Promise<void>((r) => (release = r));
       const [a, b] = await Promise.all([
         call('POST', `/api/items/${item.id}/run`),
         call('POST', `/api/items/${item.id}/run`),
       ]);
-      expect([a.statusCode, b.statusCode].sort()).toEqual([202, 409]);
-      release!();
-      await vi.waitFor(async () => {
-        const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
-        expect(row.lastStatus).toBe('SUCCESS');
-      });
+      expect([a.statusCode, b.statusCode]).toEqual([202, 202]);
+      expect(await jobs()).toHaveLength(1);
     });
 
-    it('404 unknown item; 400 when the stored URL became private', async () => {
+    it('404 unknown item; 400 when the stored URL became private (both synchronous)', async () => {
       expect((await call('POST', '/api/items/nope/run')).statusCode).toBe(404);
       const { item } = await create();
       await prisma.monitoredItem.update({
@@ -283,6 +289,170 @@ describe('items API', () => {
         data: { url: 'http://10.0.0.1/' },
       });
       expect((await call('POST', `/api/items/${item.id}/run`)).statusCode).toBe(400);
+      expect(await jobs()).toHaveLength(0);
+    });
+
+    it('503 when the app has no queue or Redis is unreachable', async () => {
+      const { item } = await create();
+      const downQueue = createCollectQueue({
+        redis: createRedisConnection('redis://127.0.0.1:1', { connectTimeout: 200 }),
+        name: 'items-down',
+      });
+      const noQueueApp = await buildApp({ logger: false, lookup: publicLookup });
+      const downApp = await buildApp({ logger: false, lookup: publicLookup, queue: downQueue });
+      try {
+        for (const target of [noQueueApp, downApp]) {
+          const res = await target.inject({
+            method: 'POST',
+            url: `/api/items/${item.id}/run`,
+            headers: { cookie },
+          });
+          expect(res.statusCode).toBe(503);
+          expect(res.json()).toEqual({ error: QUEUE_DOWN });
+        }
+        // The item list still answers while Redis is down (count falls back to 0).
+        const list = await downApp.inject({
+          method: 'GET',
+          url: `/api/projects/${slug}/items`,
+          headers: { cookie },
+        });
+        expect(list.statusCode).toBe(200);
+        expect(list.json().items[0].queuedCount).toBe(0);
+      } finally {
+        await noQueueApp.close();
+        await downApp.close();
+        await downQueue.close();
+      }
+      const row = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: item.id } });
+      expect(row.lastStatus).toBeNull();
+    });
+  });
+
+  describe('queue count and sample range', () => {
+    it('the item list carries queuedCount and the latest run score range', async () => {
+      const { item } = await create();
+      // Three pending jobs, one of them running: two still waiting.
+      await queue.redis.zadd(pendingKey(queue.name, item.id), 1, 'a', 2, 'b', 3, 'c');
+      await prisma.monitoredItem.update({
+        where: { id: item.id },
+        data: { lastStatus: 'RUNNING' },
+      });
+      const sample = (performanceScore: number) => ({
+        performanceScore,
+        accessibilityScore: 90,
+        bestPracticesScore: 90,
+        seoScore: 90,
+        lcpMs: 2000,
+        fcpMs: 1000,
+        tbtMs: 100,
+        cls: 0.01,
+        speedIndexMs: 3000,
+        fetchTime: '2026-12-08T10:00:00.000Z',
+      });
+      const scheduledFor = new Date('2026-12-08T10:00:00.000Z');
+      await prisma.pagespeedRun.create({
+        data: {
+          itemId: item.id,
+          projectId: item.projectId,
+          strategy: 'MOBILE',
+          triggerType: 'CRON',
+          status: 'SUCCESS',
+          performanceScore: 62,
+          sampleCount: 3,
+          samplesJson: [sample(58), sample(62), sample(67)],
+          scheduledFor,
+        },
+      });
+      const [it] = (await call('GET', `/api/projects/${slug}/items`)).json().items;
+      expect(it.queuedCount).toBe(2);
+      expect(it.latestRuns.MOBILE).toMatchObject({
+        performanceScore: 62,
+        sampleCount: 3,
+        performanceRange: { min: 58, max: 67 },
+        scheduledFor: scheduledFor.toISOString(),
+      });
+      expect(it.latestRuns.DESKTOP).toBeNull();
+    });
+
+    it('runs stored before samples existed: null range, samples, field scope and scheduledFor', async () => {
+      const { item } = await create();
+      await prisma.pagespeedRun.create({
+        data: {
+          itemId: item.id,
+          projectId: item.projectId,
+          strategy: 'MOBILE',
+          triggerType: 'MANUAL',
+          status: 'SUCCESS',
+          performanceScore: 70,
+        },
+      });
+      const [it] = (await call('GET', `/api/projects/${slug}/items`)).json().items;
+      expect(it.queuedCount).toBe(0);
+      expect(it.latestRuns.MOBILE).toMatchObject({
+        sampleCount: 1,
+        performanceRange: null,
+        scheduledFor: null,
+      });
+      const [run] = (await call('GET', `/api/items/${item.id}/runs`)).json().runs;
+      expect(run).toMatchObject({
+        sampleCount: 1,
+        samples: null,
+        fieldScope: null,
+        scheduledFor: null,
+        fieldLcpMs: null,
+        fieldCls: null,
+        fieldFcpMs: null,
+        fieldTtfbMs: null,
+        lighthouseVersion: null,
+        fetchTime: null,
+        runWarnings: null,
+      });
+    });
+
+    it('GET /runs exposes the samples, field scope and Google analysis time', async () => {
+      const { item } = await create();
+      const samples = [
+        {
+          performanceScore: 61,
+          accessibilityScore: null,
+          bestPracticesScore: null,
+          seoScore: null,
+          lcpMs: 2100,
+          fcpMs: null,
+          tbtMs: null,
+          cls: null,
+          speedIndexMs: null,
+          fetchTime: '2026-12-08T10:00:00.000Z',
+        },
+      ];
+      await prisma.pagespeedRun.create({
+        data: {
+          itemId: item.id,
+          projectId: item.projectId,
+          strategy: 'DESKTOP',
+          triggerType: 'CRON',
+          status: 'SUCCESS',
+          performanceScore: 61,
+          fieldLcpMs: 2500,
+          fieldCls: 0.05,
+          fieldScope: 'ORIGIN',
+          sampleCount: 1,
+          samplesJson: samples,
+          lighthouseVersion: '12.6.0',
+          fetchTime: new Date('2026-12-08T10:00:00.000Z'),
+          runWarnings: ['Redirected'],
+        },
+      });
+      const [run] = (await call('GET', `/api/items/${item.id}/runs`)).json().runs;
+      expect(run).toMatchObject({
+        fieldLcpMs: 2500,
+        fieldCls: 0.05,
+        fieldScope: 'ORIGIN',
+        samples,
+        lighthouseVersion: '12.6.0',
+        fetchTime: '2026-12-08T10:00:00.000Z',
+        runWarnings: ['Redirected'],
+      });
     });
   });
 
@@ -362,13 +532,29 @@ describe('items API', () => {
         projectId: item.projectId,
         triggerType: 'MANUAL' as const,
       };
+      const sample = (performanceScore: number) => ({
+        performanceScore,
+        accessibilityScore: null,
+        bestPracticesScore: null,
+        seoScore: null,
+        lcpMs: null,
+        fcpMs: null,
+        tbtMs: null,
+        cls: null,
+        speedIndexMs: null,
+        fetchTime: null,
+      });
       await prisma.pagespeedRun.create({
         data: {
           ...base,
           strategy: 'MOBILE',
           status: 'SUCCESS',
           analyzedUrl: 'https://example.com/hoje',
-          performanceScore: 80,
+          performanceScore: 62,
+          sampleCount: 3,
+          samplesJson: [sample(58), sample(62), sample(67)],
+          fieldScope: 'URL',
+          fieldInpMs: 180,
           opportunitiesJson: [{ id: 'unused-javascript', title: 'JS <script>' }],
           executedAt: mid(today.start, today.end),
         },
@@ -396,6 +582,9 @@ describe('items API', () => {
       expect(day.body).toContain('JS &lt;script&gt;');
       expect(day.body).toContain('Home &lt;x&gt;');
       expect(day.body).not.toContain('<script>');
+      expect(day.body).toContain('Laboratório');
+      expect(day.body).toContain('Usuários reais');
+      expect(day.body).toContain('58–67');
 
       const month = await call('GET', `/api/projects/${slug}/report?range=last-month`);
       expect(month.statusCode).toBe(200);
@@ -449,37 +638,5 @@ describe('items API', () => {
       expect((await preview('0 8 * * *', 'Mars/Base')).statusCode).toBe(400);
       expect((await call('GET', '/api/cron/preview')).statusCode).toBe(400);
     });
-  });
-});
-
-describe('sweepStaleRunning', () => {
-  beforeEach(resetAll);
-  afterAll(resetAll);
-  it('turns RUNNING items into ERROR and leaves others', async () => {
-    const user = await createUser();
-    const project = await prisma.project.create({
-      data: { name: 'P', slug: 'sw', createdById: user.id, organizationId: user.organizationId },
-    });
-    const mk = (lastStatus: 'RUNNING' | 'SUCCESS') =>
-      prisma.monitoredItem.create({
-        data: {
-          projectId: project.id,
-          label: 'x',
-          url: 'https://example.com',
-          cronExpression: '0 8 * * *',
-          scheduleSummary: 's',
-          lastStatus,
-        },
-      });
-    const a = await mk('RUNNING');
-    const b = await mk('SUCCESS');
-    const before = Date.now();
-    expect(await sweepStaleRunning()).toBe(1);
-    const swept = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: a.id } });
-    expect(swept.lastStatus).toBe('ERROR');
-    expect(swept.lastRunAt!.getTime()).toBeGreaterThanOrEqual(before);
-    const untouched = await prisma.monitoredItem.findUniqueOrThrow({ where: { id: b.id } });
-    expect(untouched.lastStatus).toBe('SUCCESS');
-    expect(untouched.lastRunAt).toBeNull();
   });
 });

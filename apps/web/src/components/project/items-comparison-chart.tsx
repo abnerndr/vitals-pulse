@@ -37,8 +37,8 @@ function ItemTooltip({ active, payload }: { active?: boolean; payload?: { payloa
         <dd className="text-right">{formatMs(row.lcpMs)}</dd>
         <dt className="text-muted-foreground font-sans">CLS</dt>
         <dd className="text-right">{formatCls(row.cls)}</dd>
-        <dt className="text-muted-foreground font-sans">INP</dt>
-        <dd className="text-right">{formatMs(row.inpMs)}</dd>
+        <dt className="text-muted-foreground font-sans">TBT</dt>
+        <dd className="text-right">{formatMs(row.tbtMs)}</dd>
         <dt className="text-muted-foreground font-sans">Coletas</dt>
         <dd className="text-right">{formatNumber(row.runsCount)}</dd>
       </dl>

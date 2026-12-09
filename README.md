@@ -18,39 +18,45 @@ acompanha notas e CWV em dashboards com filtros de período e consulta o histór
 ## Arquitetura
 
 Monorepo pnpm com três pacotes. A **API é um único processo Node** que serve, ao mesmo tempo, a API HTTP
-(Fastify), o endpoint MCP (`/mcp`) e o agendador de coletas (`node-cron`): não há fila, worker ou serviço
-extra.
+(Fastify), o endpoint MCP (`/mcp`), o relógio dos agendamentos (`node-cron`) e o worker da fila de coletas.
+Cada tick de cron só enfileira a coleta numa fila durável no **Redis** (BullMQ). O worker roda no máximo 1
+coleta por site por vez e sites diferentes em paralelo (`PSI_MAX_CONCURRENCY`). As coletas de um mesmo site
+entram numa fila própria: "Rodar agora" passa à frente, depois os ticks do mais antigo ao mais novo, e quem
+termina entrega o site ao próximo na hora. Nenhum tick é pulado: uma
+reconciliação (no boot e a cada 5 minutos) enfileira os ticks perdidos durante um deploy ou uma queda do Redis.
+Cada coleta faz `PSI_SAMPLES_PER_RUN` execuções do PageSpeed por estratégia e grava a mediana inteira.
 
 ```
 Navegador ──► apps/web (Next.js 16) ──HTTP + cookie de sessão──► apps/api (Fastify)
 Cliente IA ──► POST /mcp (Bearer vps_live_...) ─────────────────►   ├─ rotas /api/*
                                                                     ├─ servidor MCP (stateless)
-                                                                    ├─ node-cron (coletas agendadas)
+                                                                    ├─ node-cron (relógio: enfileira)
+                                                                    ├─ worker BullMQ ◄──► Redis (fila)
                                                                     └─ Prisma ──► PostgreSQL
-                                                                  Google PageSpeed Insights API ◄── coletas
+                                                                  Google PageSpeed Insights API ◄── worker
 ```
 
 | Camada    | Tecnologia                                                                                                                                                              |
 | :-------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web       | Next.js 16 (Turbopack, React Compiler, Cache Components), React 19, Tailwind CSS 4, shadcn/ui (Radix), Recharts, TanStack Query, `Plus Jakarta Sans` + `JetBrains Mono` |
-| API       | Node.js 22, Fastify 5, Prisma 7 (adapter `pg`), `node-cron`, `@fastify/jwt` / `cookie` / `cors` / `rate-limit`, argon2                                                  |
+| API       | Node.js 22, Fastify 5, Prisma 7 (adapter `pg`), `node-cron`, BullMQ + `ioredis`, `@fastify/jwt` / `cookie` / `cors` / `rate-limit`, argon2                              |
 | MCP       | SDK oficial `@modelcontextprotocol/server`, transporte Streamable HTTP sem sessão                                                                                       |
 | Validação | Zod 4, schemas únicos em `packages/shared` (usados por API e web)                                                                                                       |
-| Dados     | PostgreSQL 16                                                                                                                                                           |
+| Dados     | PostgreSQL 16; Redis 7 (fila de coletas)                                                                                                                                |
 | Testes    | Vitest (shared e API, banco real), Playwright (E2E), Lighthouse                                                                                                         |
 
 ## Requisitos
 
 - Node.js **22+** e pnpm **10** (`corepack enable`)
-- PostgreSQL 16 (ou Docker, para subir o banco com `docker compose`)
+- PostgreSQL 16 e Redis 7 (ou Docker, para subir os dois com `docker compose`)
 - Opcional: chave da Google PageSpeed Insights API ([guia](docs/google-pagespeed-setup.md))
 - Para o E2E/Lighthouse: Google Chrome (`CHROME_PATH`, padrão `/usr/bin/google-chrome`)
 
 ## Quickstart local
 
 ```bash
-# 1. Banco de dados (só o Postgres; a API e o web rodam no host)
-docker compose up -d postgres
+# 1. Banco de dados e fila (Postgres + Redis; a API e o web rodam no host)
+docker compose up -d postgres redis
 
 # 2. Dependências
 pnpm install
@@ -71,20 +77,20 @@ pnpm dev
 Abra <http://localhost:3000> e entre com `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. Sem
 `GOOGLE_PSI_API_KEY` a coleta funciona, mas com a cota compartilhada (muito baixa) do Google.
 
-Para subir tudo em containers (Postgres + API + web): `docker compose --profile full up --build`.
+Para subir tudo em containers (Postgres + Redis + API + web): `docker compose --profile full up --build`.
 
 ## Scripts (raiz)
 
-| Comando           | O que faz                                                                                                             |
-| :---------------- | :-------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`        | API (`tsx watch`) e web (`next dev`) em paralelo                                                                      |
-| `pnpm lint`       | ESLint + Prettier (`--check`)                                                                                         |
-| `pnpm typecheck`  | `tsc --noEmit` em todos os pacotes                                                                                    |
-| `pnpm test`       | Vitest (shared e API; os testes da API usam o banco `vitalspulse_test` em `localhost:5432`, recriado a cada execução) |
-| `pnpm build`      | Build de shared, API e web                                                                                            |
-| `pnpm e2e`        | Validação ponta a ponta (veja abaixo)                                                                                 |
-| `pnpm lighthouse` | Lighthouse (mobile + desktop) no build de produção do web                                                             |
-| `pnpm format`     | Prettier `--write`                                                                                                    |
+| Comando           | O que faz                                                                                                                                                                                                              |
+| :---------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`        | API (`tsx watch`) e web (`next dev`) em paralelo                                                                                                                                                                       |
+| `pnpm lint`       | ESLint + Prettier (`--check`)                                                                                                                                                                                          |
+| `pnpm typecheck`  | `tsc --noEmit` em todos os pacotes                                                                                                                                                                                     |
+| `pnpm test`       | Vitest (shared, web e API; os testes da API usam o banco `vitalspulse_test` em `localhost:5432`, recriado a cada execução, e o Redis em `localhost:6379`). Sem banco/Redis: `pnpm --filter @vitalspulse/api test:unit` |
+| `pnpm build`      | Build de shared, API e web                                                                                                                                                                                             |
+| `pnpm e2e`        | Validação ponta a ponta (veja abaixo)                                                                                                                                                                                  |
+| `pnpm lighthouse` | Lighthouse (mobile + desktop) no build de produção do web                                                                                                                                                              |
+| `pnpm format`     | Prettier `--write`                                                                                                                                                                                                     |
 
 ### E2E (`pnpm e2e`)
 
@@ -94,7 +100,7 @@ item com cron `30 8 * * 1,3,5`, coleta com **Rodar Agora**, filtros de período/
 Token e chamada real por um cliente MCP, revogação, uso/cotas, SSRF, Origin no MCP, rate limit, responsividade
 (390px e 1280px, claro/escuro), console sem erros e nenhuma resposta 5xx. Imprime o checklist e sai com código
 diferente de zero em qualquer falha; os processos e o banco são sempre removidos. Requer Postgres em
-`localhost:5432` (`postgres`/`postgres`) e Chrome. Resultado e metodologia: [docs/qa-report.md](docs/qa-report.md).
+`localhost:5432` (`postgres`/`postgres`), Redis em `localhost:6379` (`E2E_REDIS_URL` para outro) e Chrome. Resultado e metodologia: [docs/qa-report.md](docs/qa-report.md).
 O web é compilado com `NEXT_PUBLIC_API_URL` apontando para a API do E2E (`:3433`): depois do E2E, refaça `pnpm build` antes de usar o build do web localmente. As portas 3400, 3433 e 4410 precisam estar livres (o E2E falha logo no início se não estiverem).
 Os scripts `apps/web/scripts/smoke*.mjs` são verificações visuais por tela, opcionais, contra uma stack já em execução.
 
@@ -112,7 +118,7 @@ apps/
 packages/shared/       schemas Zod e tipos compartilhados
 docs/                  guias (veja abaixo)
 docker/                entrypoint da API
-docker-compose.yml           desenvolvimento (Postgres; perfil `full` = API + web)
+docker-compose.yml           desenvolvimento (Postgres + Redis; perfil `full` = API + web)
 docker-compose.dokploy.yml   produção no Dokploy
 ```
 

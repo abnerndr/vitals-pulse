@@ -141,14 +141,25 @@ extras). Períodos: `7d`, `30d` (padrão), `90d`, `180d`, `365d` ou `custom` com
 
 | Tool | Argumentos principais | Retorno |
 | :--- | :--- | :--- |
-| `get_project_summary` | `period`, `startDate`, `endDate`, `strategy` (`mobile` \| `desktop` \| `all`) | Médias do período, período anterior, delta, nº de execuções, Core Web Vitals com status (`good` / `needs-improvement` / `poor`), médias por URL e contagem de itens |
-| `list_project_items` | — | URLs com id, ativo/pausado, cron, resumo do agendamento, fuso, próxima execução, último status e último resultado por estratégia |
-| `get_item_history_and_diagnostics` | `itemId` **ou** `url`, `period`, `strategy` | Série cronológica (até as 200 execuções mais recentes do período) e oportunidades do Lighthouse da última execução com sucesso de cada estratégia |
-| `compare_strategies_or_periods` | `mode: "strategies"` + `itemId`/`url` + `period`; ou `mode: "periods"` + `baseline`/`current` (`{ startDate, endDate }`) + `itemId`/`url` opcional + `strategy` | Mobile x Desktop por métrica; ou baseline x atual com `delta`, `regressions` e `regressedWebVitals` (LCP, INP, CLS, FCP, TTFB) |
+| `get_project_summary` | `period`, `startDate`, `endDate`, `strategy` (`mobile` \| `desktop` \| `all`, padrão `all`) | `byStrategy.mobile` / `byStrategy.desktop`, cada um com `runsCount`, `lab` (`current`, `previous`, `delta`), `field` (`current` com `scope`, `previous`, `delta`, `runsCount`), `coreWebVitals` com status (`good` / `needs-improvement` / `poor`) e `byItem`; mais a contagem de itens |
+| `list_project_items` | — | URLs com id, ativo/pausado, cron, resumo do agendamento, fuso, próxima execução, último status (`QUEUED` = na fila) e último resultado por estratégia, com `scores`, `lab`, `field` (com `scope`) e `samples` (`{ count, min, max }`) |
+| `get_item_history_and_diagnostics` | `itemId` **ou** `url`, `period`, `strategy` | Série cronológica (até as 200 execuções mais recentes do período), cada uma com `scores`, `lab`, `field` (com `scope`), `samples` (`{ count, min, max }`), `scheduledFor` e `lighthouseVersion`; e oportunidades do Lighthouse da última execução com sucesso de cada estratégia |
+| `compare_strategies_or_periods` | `mode: "strategies"` + `itemId`/`url` + `period`; ou `mode: "periods"` + `baseline`/`current` (`{ startDate, endDate }`) + `itemId`/`url` opcional + `strategy` | Mobile x Desktop por métrica (`kind: "lab"` ou `"field"`); ou, por estratégia em `byStrategy`, baseline x atual com `delta`, `regressions` e `regressedWebVitals` (LCP, INP, CLS, FCP, TTFB, só dados de campo) |
 
-Limites usados no status dos Core Web Vitals: LCP ≤ 2500 ms (bom) / ≤ 4000 ms (precisa melhorar);
-INP ≤ 200 / ≤ 500 ms; CLS ≤ 0,1 / ≤ 0,25; FCP ≤ 1800 / ≤ 3000 ms; TTFB ≤ 800 / ≤ 1800 ms. Métricas
-sem dados voltam como `null` (nada é estimado).
+**Laboratório e campo sempre separados.** `lab` são as métricas do Lighthouse (notas, LCP, TBT, CLS, FCP,
+Speed Index) da execução mediana de cada coleta. `field` são os dados de usuários reais do CrUX (28 dias):
+`scope: "URL"` quando a própria página tem dados, `scope: "ORIGIN"` quando são do site inteiro; as médias
+nunca misturam os dois escopos, e valores de escopos diferentes não são comparados (`delta: null`).
+`strategy: "all"` devolve Mobile e Desktop separados, nunca uma média dos dois.
+
+Limites usados no status dos Core Web Vitals (dados de campo): LCP ≤ 2500 ms (bom) / ≤ 4000 ms (precisa
+melhorar); INP ≤ 200 / ≤ 500 ms; CLS ≤ 0,1 / ≤ 0,25; FCP ≤ 1800 / ≤ 3000 ms; TTFB ≤ 800 / ≤ 1800 ms.
+Métricas sem dados voltam como `null` (nada é estimado; um Core Web Vital sem dado de campo nunca é
+preenchido com o valor de laboratório).
+
+> **Formato novo.** Até esta versão o resumo trazia `current`/`previous`/`delta` no topo, com Mobile e
+> Desktop na mesma média e INP/TTFB misturados ao laboratório. Agentes ou scripts que liam essas chaves
+> devem passar a ler `byStrategy.<estratégia>.lab` e `.field`.
 
 O servidor também envia **instruções** na inicialização orientando o agente a começar por
 `get_project_summary` ou `list_project_items` e a nunca inventar valores. Cada chamada de tool é

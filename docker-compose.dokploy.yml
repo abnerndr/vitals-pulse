@@ -3,13 +3,14 @@
 # Variables come from the Dokploy "Environment" tab (see .env.example); `:?` marks required ones.
 #
 # Networks
-#   internal        postgres <-> api <-> web. Isolated: postgres is NEVER published (no `ports:`).
+#   internal        postgres/redis <-> api <-> web. Isolated: postgres and redis are NEVER published
+#                   (no `ports:`).
 #   dokploy-network Dokploy's external network, joined only by api and web so Traefik can route
 #                   the domains configured in Dokploy -> Domains:
 #                     vitals.seudominio.com       -> service web, port 3000, HTTPS (Let's Encrypt)
 #                     api-vitals.seudominio.com   -> service api, port 3333, HTTPS (also serves /mcp)
 #
-# The api service MUST stay at a single replica (see the comment on `deploy` below).
+# Keep the api service at a single replica (see the comment on `deploy` below).
 services:
   postgres:
     image: postgres:16-alpine
@@ -29,6 +30,34 @@ services:
       internal:
         aliases: [vitalspulse-db]
 
+  # Durable queue for PageSpeed collections (BullMQ). AOF persistence so queued jobs survive a
+  # restart; `noeviction` is required by BullMQ (evicting keys would silently drop jobs).
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory-policy',
+        'noeviction',
+        '--requirepass',
+        '${REDIS_PASSWORD:?REDIS_PASSWORD is required (openssl rand -hex 24)}',
+      ]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$${REDIS_PASSWORD}" --no-auth-warning ping | grep PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      internal:
+        aliases: [vitalspulse-redis]
+
   api:
     build:
       context: .
@@ -37,6 +66,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Lets the queue worker finish (or hand back) the job in progress on redeploy.
+    stop_grace_period: 30s
     environment:
       NODE_ENV: production
       PORT: 3333
@@ -58,15 +91,22 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       GOOGLE_PSI_API_KEY: ${GOOGLE_PSI_API_KEY:-}
-      PSI_MAX_CONCURRENCY: ${PSI_MAX_CONCURRENCY:-2}
+      # Built from REDIS_PASSWORD, interpolated RAW into the URL: it must be URL-safe
+      # (letters/digits only, e.g. `openssl rand -hex 24`).
+      REDIS_URL: redis://:${REDIS_PASSWORD}@vitalspulse-redis:6379
+      # Collections running at the same time (different sites; the same site is always 1 at a time).
+      PSI_MAX_CONCURRENCY: ${PSI_MAX_CONCURRENCY:-4}
+      # PageSpeed executions per strategy per collection (1-5); the median one is stored.
+      PSI_SAMPLES_PER_RUN: ${PSI_SAMPLES_PER_RUN:-3}
       PSI_REQUEST_TIMEOUT_MS: ${PSI_REQUEST_TIMEOUT_MS:-60000}
       # Comma-separated browser Origins allowed on /mcp. Empty = only clients that send no Origin.
       MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
     # The image entrypoint runs: prisma migrate deploy -> seed (idempotent) -> node dist/server.js.
     # PID 1 is tini (installed in the image).
     deploy:
-      # DO NOT scale above 1: the cron scheduler (node-cron) runs inside the API process, so more
-      # replicas would run every scheduled PageSpeed job multiple times.
+      # Keep 1 replica. Collections go through the Redis queue with deterministic job ids, so extra
+      # replicas would not duplicate them, but every replica would run its own cron clock and
+      # reconciliation for no gain.
       replicas: 1
     healthcheck:
       test:
@@ -119,3 +159,4 @@ networks:
 
 volumes:
   postgres_data:
+  redis_data:

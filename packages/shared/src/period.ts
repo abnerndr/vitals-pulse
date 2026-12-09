@@ -66,14 +66,22 @@ export function refineCustomPeriod(
 export const periodFilterSchema = z.object(periodFields).superRefine(refineCustomPeriod);
 export type PeriodFilter = z.infer<typeof periodFilterSchema>;
 
+/** Strategy filter of run lists and MCP tools ("all" lists both, never averaged together). */
 export const metricsStrategySchema = z.enum(['mobile', 'desktop', 'all']);
 export type MetricsStrategy = z.infer<typeof metricsStrategySchema>;
+
+/** Strategy of aggregated scores: Mobile and Desktop are never averaged together (as in PageSpeed). */
+export const scoreStrategySchema = z.enum(['mobile', 'desktop']);
+export type ScoreStrategy = z.infer<typeof scoreStrategySchema>;
 
 export const metricsQuerySchema = z
   .object({
     ...periodFields,
     period: periodSchema.default('30d'),
-    strategy: metricsStrategySchema.default('all'),
+    // Old links may still carry ?strategy=all: they fall back to Mobile.
+    strategy: z
+      .preprocess((v) => (v === 'all' ? 'mobile' : v), scoreStrategySchema)
+      .default('mobile'),
     itemId: idSchema.optional(),
   })
   .superRefine(refineCustomPeriod);

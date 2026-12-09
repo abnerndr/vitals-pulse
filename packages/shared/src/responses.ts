@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { idSchema } from './common.js';
 import {
+  fieldScopeSchema,
   itemStatusSchema,
   roleSchema,
   runStatusSchema,
@@ -56,6 +57,8 @@ export const itemResponseSchema = z.object({
   lastRunAt: dateTime.nullable(),
   nextRunAt: dateTime.nullable(),
   lastStatus: itemStatusSchema.nullable(),
+  /** Collections waiting in the queue for this item (the running one is not counted). */
+  queuedCount: z.number().int().min(0),
   createdAt: dateTime,
   updatedAt: dateTime,
 });
@@ -72,6 +75,22 @@ export const opportunitySchema = z.object({
 });
 export type Opportunity = z.infer<typeof opportunitySchema>;
 
+/** One PSI execution behind a run (the run stores the median one in full). */
+export const runSampleSchema = z.object({
+  performanceScore: score,
+  accessibilityScore: score,
+  bestPracticesScore: score,
+  seoScore: score,
+  lcpMs: z.number().nullable(),
+  fcpMs: z.number().nullable(),
+  tbtMs: z.number().nullable(),
+  cls: z.number().nullable(),
+  speedIndexMs: z.number().nullable(),
+  /** When Google ran this analysis (ISO). */
+  fetchTime: z.string().nullable(),
+});
+export type RunSample = z.infer<typeof runSampleSchema>;
+
 export const runResponseSchema = z.object({
   id: idSchema,
   itemId: idSchema,
@@ -85,10 +104,12 @@ export const runResponseSchema = z.object({
   bestPracticesScore: score,
   seoScore: score,
   lcpMs: z.number().nullable(),
-  inpMs: z.number().nullable(),
+  /** Field (CrUX) INP. */
+  fieldInpMs: z.number().nullable(),
   cls: z.number().nullable(),
   fcpMs: z.number().nullable(),
-  ttfbMs: z.number().nullable(),
+  /** Lab audit server-response-time (not the field TTFB). */
+  serverResponseMs: z.number().nullable(),
   speedIndexMs: z.number().nullable(),
   tbtMs: z.number().nullable(),
   cruxOverallCategory: z.string().nullable(),
@@ -98,6 +119,21 @@ export const runResponseSchema = z.object({
   analyzedUrl: z.string().nullable(),
   /** Clickable PageSpeed Insights report. Null when analyzedUrl is missing or not http(s). */
   pagespeedUrl: z.string().nullable(),
+  /** Field (CrUX, real users over 28 days) metrics; see fieldScope for URL vs whole-origin data. */
+  fieldLcpMs: z.number().nullable(),
+  fieldCls: z.number().nullable(),
+  fieldFcpMs: z.number().nullable(),
+  fieldTtfbMs: z.number().nullable(),
+  fieldScope: fieldScopeSchema.nullable(),
+  /** Cron tick this run belongs to (null for manual runs and older runs). */
+  scheduledFor: dateTime.nullable(),
+  /** PSI executions behind this run; the stored metrics are the median one. */
+  sampleCount: z.number().int().min(1),
+  samples: z.array(runSampleSchema).nullable(),
+  lighthouseVersion: z.string().nullable(),
+  /** When Google ran the stored analysis. */
+  fetchTime: dateTime.nullable(),
+  runWarnings: z.array(z.string()).nullable(),
   executedAt: dateTime,
 });
 export type RunResponse = z.infer<typeof runResponseSchema>;

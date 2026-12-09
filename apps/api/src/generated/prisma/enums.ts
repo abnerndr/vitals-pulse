@@ -53,10 +53,19 @@ export type RunStatus = (typeof RunStatus)[keyof typeof RunStatus]
 export const ItemStatus = {
   SUCCESS: 'SUCCESS',
   ERROR: 'ERROR',
-  RUNNING: 'RUNNING'
+  RUNNING: 'RUNNING',
+  QUEUED: 'QUEUED'
 } as const
 
 export type ItemStatus = (typeof ItemStatus)[keyof typeof ItemStatus]
+
+
+export const FieldScope = {
+  URL: 'URL',
+  ORIGIN: 'ORIGIN'
+} as const
+
+export type FieldScope = (typeof FieldScope)[keyof typeof FieldScope]
 
 
 export const UsageSource = {

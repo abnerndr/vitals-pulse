@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HttpError } from '../src/lib/http-error.js';
-import { assertPublicHttpUrl, isPrivateAddress } from '../src/lib/ssrf.js';
+import { HttpError } from '../../src/lib/http-error.js';
+import { assertPublicHttpUrl, isPrivateAddress } from '../../src/lib/ssrf.js';
 
 const pub = async () => [{ address: '93.184.216.34', family: 4 }];
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword, verifyPassword } from '../src/lib/password.js';
+import { hashPassword, verifyPassword } from '../../src/lib/password.js';
 
 describe('password', () => {
   it('hashes with argon2id and verifies', async () => {

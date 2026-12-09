@@ -1143,16 +1143,27 @@ export const PagespeedRunScalarFieldEnum = {
   bestPracticesScore: 'bestPracticesScore',
   seoScore: 'seoScore',
   lcpMs: 'lcpMs',
-  inpMs: 'inpMs',
   cls: 'cls',
   fcpMs: 'fcpMs',
-  ttfbMs: 'ttfbMs',
   speedIndexMs: 'speedIndexMs',
   tbtMs: 'tbtMs',
+  serverResponseMs: 'serverResponseMs',
+  fieldLcpMs: 'fieldLcpMs',
+  fieldInpMs: 'fieldInpMs',
+  fieldCls: 'fieldCls',
+  fieldFcpMs: 'fieldFcpMs',
+  fieldTtfbMs: 'fieldTtfbMs',
+  fieldScope: 'fieldScope',
   cruxOverallCategory: 'cruxOverallCategory',
   opportunitiesJson: 'opportunitiesJson',
   durationMs: 'durationMs',
   analyzedUrl: 'analyzedUrl',
+  scheduledFor: 'scheduledFor',
+  sampleCount: 'sampleCount',
+  samplesJson: 'samplesJson',
+  lighthouseVersion: 'lighthouseVersion',
+  fetchTime: 'fetchTime',
+  runWarnings: 'runWarnings',
   executedAt: 'executedAt'
 } as const
 
@@ -1382,6 +1393,20 @@ export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, '
  * Reference to a field of type 'Float[]'
  */
 export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+    
+
+
+/**
+ * Reference to a field of type 'FieldScope'
+ */
+export type EnumFieldScopeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FieldScope'>
+    
+
+
+/**
+ * Reference to a field of type 'FieldScope[]'
+ */
+export type ListEnumFieldScopeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FieldScope[]'>
     
 
 

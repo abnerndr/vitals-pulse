@@ -144,9 +144,12 @@ describe('auth', () => {
   it('role changes take effect on the next request (role read from DB, not the token)', async () => {
     const user = await createUser({ email: 'a@example.com', role: 'ADMIN' });
     const cookie = await loginCookie(app, 'a@example.com');
+    // An admin-only route (GET /api/users is open to every member of the organization).
+    const listOrganizations = () =>
+      app.inject({ method: 'GET', url: '/api/organizations', headers: { cookie } });
+    expect((await listOrganizations()).statusCode).toBe(200);
     await prisma.user.update({ where: { id: user.id }, data: { role: 'MEMBER' } });
-    const res = await app.inject({ method: 'GET', url: '/api/users', headers: { cookie } });
-    expect(res.statusCode).toBe(403);
+    expect((await listOrganizations()).statusCode).toBe(403);
   });
 
   it('rate limits login attempts per IP (429 after 10/min)', async () => {

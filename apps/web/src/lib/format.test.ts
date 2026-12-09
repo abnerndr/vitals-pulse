@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   formatBucket,
   formatBytes,
-  formatDateTimeInZone,
-  formatRelative,
   formatCls,
   formatDate,
   formatDateTime,
+  formatDateTimeInZone,
   formatDayMonth,
   formatMs,
   formatNumber,
   formatPercent,
+  formatRelative,
+  formatScoreRange,
   formatSigned,
   ratioOf,
 } from './format';
@@ -118,5 +119,13 @@ describe('formatBytes / formatRelative / formatDateTimeInZone', () => {
     const s = formatDateTimeInZone('2026-12-02T11:30:00Z', 'America/Sao_Paulo');
     expect(s).toContain('08:30');
     expect(s).toContain('02/12');
+  });
+});
+
+describe('formatScoreRange', () => {
+  it('shows the sample range, or a dash for single-sample and older runs', () => {
+    expect(formatScoreRange({ min: 58, max: 67 })).toBe('58–67');
+    expect(formatScoreRange({ min: 57.6, max: 66.5 })).toBe('58–67');
+    expect(formatScoreRange(null)).toBe('—');
   });
 });

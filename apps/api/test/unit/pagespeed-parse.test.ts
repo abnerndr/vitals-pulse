@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parsePsiResponse, type PsiApiResponse } from '../src/services/pagespeed/parse.js';
+import { parsePsiResponse, type PsiApiResponse } from '../../src/services/pagespeed/parse.js';
 
 const fixture = JSON.parse(
-  readFileSync(new URL('./fixtures/psi-mobile.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../fixtures/psi-mobile.json', import.meta.url), 'utf8'),
 ) as PsiApiResponse;
 
 describe('parsePsiResponse', () => {
-  it('extracts scores, lab metrics, CrUX INP and overall category', () => {
+  it('extracts scores, lab metrics, field INP and overall category', () => {
     const m = parsePsiResponse(fixture);
     expect(m).toMatchObject({
       performanceScore: 67,
@@ -16,11 +16,11 @@ describe('parsePsiResponse', () => {
       seoScore: 90,
       lcpMs: 3457,
       fcpMs: 1789,
-      ttfbMs: 312,
+      serverResponseMs: 312,
       speedIndexMs: 4121, // 4120.5 -> 4121
       tbtMs: 390,
       cls: 0.0123456,
-      inpMs: 212,
+      fieldInpMs: 212,
       cruxOverallCategory: 'AVERAGE',
       analyzedUrl: 'https://example.com/',
     });
@@ -35,14 +35,18 @@ describe('parsePsiResponse', () => {
       seoScore: null,
       lcpMs: null,
       fcpMs: null,
-      ttfbMs: null,
+      serverResponseMs: null,
       speedIndexMs: null,
       tbtMs: null,
       cls: null,
-      inpMs: null,
+      fieldInpMs: null,
+      fieldScope: null,
       cruxOverallCategory: null,
       analyzedUrl: null,
+      lighthouseVersion: null,
+      fetchTime: null,
     });
+    expect(m.runWarnings).toEqual([]);
     expect(m.opportunitiesJson).toEqual([]);
     expect(parsePsiResponse({}).performanceScore).toBeNull();
   });
@@ -106,5 +110,87 @@ describe('parsePsiResponse', () => {
 
   it('does not carry the raw payload', () => {
     expect(JSON.stringify(parsePsiResponse(fixture)).length).toBeLessThan(2500);
+  });
+
+  it('lab vs field: field CLS comes ÷100 and URL scope', () => {
+    const m = parsePsiResponse(fixture);
+    expect(m).toMatchObject({
+      lcpMs: 3457,
+      serverResponseMs: 312,
+      fieldLcpMs: 2900,
+      fieldInpMs: 212,
+      fieldCls: 0.08,
+      fieldFcpMs: 1850,
+      fieldTtfbMs: 640,
+      fieldScope: 'URL',
+    });
+    expect(m).not.toHaveProperty('inpMs');
+    expect(m).not.toHaveProperty('ttfbMs');
+  });
+
+  it('origin_fallback → uses originLoadingExperience with ORIGIN scope', () => {
+    const json = {
+      ...fixture,
+      loadingExperience: { ...fixture.loadingExperience, origin_fallback: true },
+      originLoadingExperience: {
+        metrics: { LARGEST_CONTENTFUL_PAINT_MS: { percentile: 3100 } },
+        overall_category: 'SLOW',
+      },
+    };
+    expect(parsePsiResponse(json)).toMatchObject({
+      fieldLcpMs: 3100,
+      fieldScope: 'ORIGIN',
+      cruxOverallCategory: 'SLOW',
+      fieldInpMs: null,
+    });
+  });
+
+  it('origin_fallback without originLoadingExperience → loadingExperience data as ORIGIN', () => {
+    const json = {
+      ...fixture,
+      loadingExperience: { ...fixture.loadingExperience, origin_fallback: true },
+    };
+    expect(parsePsiResponse(json)).toMatchObject({ fieldLcpMs: 2900, fieldScope: 'ORIGIN' });
+  });
+
+  it('no field data → all null and fieldScope null', () => {
+    const rest: PsiApiResponse = { ...fixture, loadingExperience: undefined };
+    expect(parsePsiResponse(rest)).toMatchObject({
+      fieldScope: null,
+      fieldLcpMs: null,
+      cruxOverallCategory: null,
+    });
+    expect(parsePsiResponse({ ...rest, loadingExperience: { metrics: {} } }).fieldScope).toBeNull();
+  });
+
+  it('Lighthouse metadata', () => {
+    const json = {
+      ...fixture,
+      lighthouseResult: {
+        ...fixture.lighthouseResult,
+        fetchTime: '2026-12-08T11:00:00.000Z',
+        runWarnings: ['Redirecionou'],
+      },
+    };
+    expect(parsePsiResponse(json)).toMatchObject({
+      lighthouseVersion: '12.6.0',
+      fetchTime: '2026-12-08T11:00:00.000Z',
+      runWarnings: ['Redirecionou'],
+    });
+  });
+
+  it('drops an invalid fetchTime, non-string warnings and caps warning length', () => {
+    const json = {
+      ...fixture,
+      lighthouseResult: {
+        ...fixture.lighthouseResult,
+        fetchTime: 'not a date',
+        runWarnings: ['x'.repeat(500), 42 as unknown as string],
+      },
+    };
+    const m = parsePsiResponse(json);
+    expect(m.fetchTime).toBeNull();
+    expect(m.runWarnings).toHaveLength(1);
+    expect(m.runWarnings[0]!.length).toBe(300);
   });
 });

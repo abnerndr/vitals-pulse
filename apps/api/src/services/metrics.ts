@@ -1,11 +1,14 @@
 import type {
+  FieldAverages,
+  FieldDelta,
+  FieldScope,
   MetricsAverages,
   MetricsByItem,
   MetricsGranularity,
   MetricsSeriesPoint,
-  MetricsStrategy,
   Period,
   ProjectMetrics,
+  ScoreStrategy,
 } from '@vitalspulse/shared';
 import { Prisma } from '../generated/prisma/client.js';
 import { HttpError } from '../lib/http-error.js';
@@ -86,40 +89,48 @@ export function granularityFor(range: Pick<ResolvedRange, 'start' | 'end'>): Met
 const round = (v: number | null | undefined, digits: number): number | null =>
   v === null || v === undefined ? null : Number(v.toFixed(digits));
 
-/** [response key, column, rounding digits] of every averaged metric. */
-export const AVG_KEYS = [
+/** [response key, column, rounding digits] of every lab (Lighthouse) average. */
+export const LAB_AVG_KEYS = [
   ['performance', 'performanceScore', 1],
   ['accessibility', 'accessibilityScore', 1],
   ['bestPractices', 'bestPracticesScore', 1],
   ['seo', 'seoScore', 1],
   ['lcpMs', 'lcpMs', 0],
-  ['inpMs', 'inpMs', 0],
   ['cls', 'cls', 4],
   ['fcpMs', 'fcpMs', 0],
-  ['ttfbMs', 'ttfbMs', 0],
   ['tbtMs', 'tbtMs', 0],
   ['speedIndexMs', 'speedIndexMs', 0],
 ] as const satisfies readonly (readonly [keyof MetricsAverages, string, number])[];
 
+/** [response key, column, rounding digits] of every field (CrUX) average. */
+export const FIELD_AVG_KEYS = [
+  ['lcpMs', 'fieldLcpMs', 0],
+  ['inpMs', 'fieldInpMs', 0],
+  ['cls', 'fieldCls', 4],
+  ['fcpMs', 'fieldFcpMs', 0],
+  ['ttfbMs', 'fieldTtfbMs', 0],
+] as const satisfies readonly (readonly [keyof FieldDelta, string, number])[];
+
 export interface MetricsFilter {
   range: ResolvedRange;
-  strategy: MetricsStrategy;
+  strategy: ScoreStrategy;
   itemId?: string | undefined;
 }
+
+const runStrategy = (s: ScoreStrategy): 'MOBILE' | 'DESKTOP' =>
+  s === 'mobile' ? 'MOBILE' : 'DESKTOP';
 
 function whereFor(projectId: string, f: MetricsFilter, start: Date, end: Date) {
   return {
     projectId,
     status: 'SUCCESS' as const,
     executedAt: { gte: start, lt: end },
-    ...(f.strategy === 'all'
-      ? {}
-      : { strategy: f.strategy === 'mobile' ? ('MOBILE' as const) : ('DESKTOP' as const) }),
+    strategy: runStrategy(f.strategy),
     ...(f.itemId ? { itemId: f.itemId } : {}),
   };
 }
 
-/** SUCCESS-run averages in [start, end): rounded (`out`), unrounded (`raw`) and run count. */
+/** Lab averages of SUCCESS runs in [start, end): rounded (`out`), unrounded (`raw`) and run count. */
 export async function averages(projectId: string, f: MetricsFilter, start: Date, end: Date) {
   const agg = await prisma.pagespeedRun.aggregate({
     where: whereFor(projectId, f, start, end),
@@ -130,21 +141,82 @@ export async function averages(projectId: string, f: MetricsFilter, start: Date,
       bestPracticesScore: true,
       seoScore: true,
       lcpMs: true,
-      inpMs: true,
       cls: true,
       fcpMs: true,
-      ttfbMs: true,
       tbtMs: true,
       speedIndexMs: true,
     },
   });
   const raw = {} as Record<keyof MetricsAverages, number | null>;
   const out = {} as MetricsAverages;
-  for (const [key, col, digits] of AVG_KEYS) {
+  for (const [key, col, digits] of LAB_AVG_KEYS) {
     raw[key] = agg._avg[col];
     out[key] = round(agg._avg[col], digits);
   }
   return { out, raw, count: agg._count._all };
+}
+
+type FieldRow = {
+  scope: FieldScope;
+  n: number;
+  lcpMs: number | null;
+  inpMs: number | null;
+  cls: number | null;
+  fcpMs: number | null;
+  ttfbMs: number | null;
+};
+
+/**
+ * Field (CrUX) averages of SUCCESS runs in [start, end), never mixing scopes: the URL-scope runs
+ * when there is any; otherwise the ORIGIN-scope runs averaged per origin first, so a site with many
+ * monitored pages counts once. Runs without a field scope (older ones) are ignored.
+ * `count` is the number of runs used.
+ */
+export async function fieldAverages(
+  projectId: string,
+  f: MetricsFilter,
+  start: Date,
+  end: Date,
+): Promise<{ out: FieldAverages; raw: FieldDelta; count: number }> {
+  const itemFilter = f.itemId ? Prisma.sql`AND r."itemId" = ${f.itemId}` : Prisma.empty;
+  const rows = await prisma.$queryRaw<FieldRow[]>(Prisma.sql`
+    WITH base AS (
+      SELECT r."fieldScope"::text AS scope,
+             r."fieldLcpMs", r."fieldInpMs", r."fieldCls", r."fieldFcpMs", r."fieldTtfbMs",
+             lower(substring(COALESCE(r."analyzedUrl", i.url) from '^(https?://[^/?#]+)')) AS origin
+      FROM pagespeed_runs r
+      JOIN monitored_items i ON i.id = r."itemId"
+      WHERE r."projectId" = ${projectId}
+        AND r.status = 'SUCCESS'
+        AND r.strategy = ${runStrategy(f.strategy)}::"RunStrategy"
+        AND r."fieldScope" IS NOT NULL
+        AND r."executedAt" >= (${start.toISOString()}::timestamptz AT TIME ZONE 'UTC')
+        AND r."executedAt" <  (${end.toISOString()}::timestamptz AT TIME ZONE 'UTC')
+        ${itemFilter}
+    ),
+    per_origin AS (
+      SELECT origin, count(*) AS n,
+             avg("fieldLcpMs") AS lcp, avg("fieldInpMs") AS inp, avg("fieldCls") AS cls,
+             avg("fieldFcpMs") AS fcp, avg("fieldTtfbMs") AS ttfb
+      FROM base WHERE scope = 'ORIGIN' GROUP BY origin
+    )
+    SELECT 'URL' AS scope, count(*)::int AS n,
+           avg("fieldLcpMs")::float8 AS "lcpMs", avg("fieldInpMs")::float8 AS "inpMs",
+           avg("fieldCls")::float8 AS cls, avg("fieldFcpMs")::float8 AS "fcpMs",
+           avg("fieldTtfbMs")::float8 AS "ttfbMs"
+    FROM base WHERE scope = 'URL'
+    UNION ALL
+    SELECT 'ORIGIN', COALESCE(sum(n), 0)::int,
+           avg(lcp)::float8, avg(inp)::float8, avg(cls)::float8, avg(fcp)::float8, avg(ttfb)::float8
+    FROM per_origin`);
+  const picked = rows.find((r) => r.scope === 'URL' && r.n > 0) ?? rows.find((r) => r.n > 0);
+  const raw = {} as FieldDelta;
+  const out = { scope: picked?.scope ?? null } as FieldAverages;
+  for (const [key, , digits] of FIELD_AVG_KEYS) {
+    raw[key] = picked ? picked[key] : null;
+    out[key] = round(raw[key], digits);
+  }
+  return { out, raw, count: picked?.n ?? 0 };
 }
 
 type SeriesRow = {
@@ -155,7 +227,6 @@ type SeriesRow = {
   seo: number | null;
   lcpMs: number | null;
   cls: number | null;
-  inpMs: number | null;
 };
 
 async function series(
@@ -164,10 +235,6 @@ async function series(
   granularity: MetricsGranularity,
 ): Promise<MetricsSeriesPoint[]> {
   const { start, end } = f.range;
-  const strategyFilter =
-    f.strategy === 'all'
-      ? Prisma.empty
-      : Prisma.sql`AND strategy = ${f.strategy === 'mobile' ? 'MOBILE' : 'DESKTOP'}::"RunStrategy"`;
   const itemFilter = f.itemId ? Prisma.sql`AND "itemId" = ${f.itemId}` : Prisma.empty;
   // Prisma stores UTC `timestamp(3)` (no zone): convert to local wall-clock before bucketing.
   const rows = await prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
@@ -178,14 +245,13 @@ async function series(
            (avg("bestPracticesScore"))::float8 AS "bestPractices",
            (avg("seoScore"))::float8 AS seo,
            (avg("lcpMs"))::float8 AS "lcpMs",
-           (avg("cls"))::float8 AS cls,
-           (avg("inpMs"))::float8 AS "inpMs"
+           (avg("cls"))::float8 AS cls
     FROM pagespeed_runs
     WHERE "projectId" = ${projectId}
       AND status = 'SUCCESS'
       AND "executedAt" >= (${start.toISOString()}::timestamptz AT TIME ZONE 'UTC')
       AND "executedAt" <  (${end.toISOString()}::timestamptz AT TIME ZONE 'UTC')
-      ${strategyFilter}
+      AND strategy = ${runStrategy(f.strategy)}::"RunStrategy"
       ${itemFilter}
     GROUP BY 1
     ORDER BY 1`);
@@ -197,7 +263,6 @@ async function series(
     seo: round(r.seo, 1),
     lcpMs: round(r.lcpMs, 0),
     cls: round(r.cls, 4),
-    inpMs: round(r.inpMs, 0),
   }));
 }
 
@@ -207,7 +272,7 @@ async function byItem(projectId: string, f: MetricsFilter): Promise<MetricsByIte
       by: ['itemId'],
       where: whereFor(projectId, f, f.range.start, f.range.end),
       _count: { _all: true },
-      _avg: { performanceScore: true, lcpMs: true, cls: true, inpMs: true },
+      _avg: { performanceScore: true, lcpMs: true, cls: true, tbtMs: true },
     }),
     prisma.monitoredItem.findMany({
       where: { projectId, ...(f.itemId ? { id: f.itemId } : {}) },
@@ -225,31 +290,44 @@ async function byItem(projectId: string, f: MetricsFilter): Promise<MetricsByIte
         performance: round(g?._avg.performanceScore, 1),
         lcpMs: round(g?._avg.lcpMs, 0),
         cls: round(g?._avg.cls, 4),
-        inpMs: round(g?._avg.inpMs, 0),
+        tbtMs: round(g?._avg.tbtMs, 0),
         runsCount: g?._count._all ?? 0,
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** Aggregated metrics for a project (averages, comparison with previous period, series, per item). */
+/**
+ * Aggregated metrics of one strategy for a project: lab and field averages (each compared with the
+ * previous period), series and per item.
+ */
 export async function getProjectMetrics(
   projectId: string,
   filter: MetricsFilter,
 ): Promise<ProjectMetrics> {
   const { range } = filter;
   const granularity = granularityFor(range);
-  const [current, previous, points, items] = await Promise.all([
+  const [current, previous, fieldCurrent, fieldPrevious, points, items] = await Promise.all([
     averages(projectId, filter, range.start, range.end),
     averages(projectId, filter, range.previousStart, range.previousEnd),
+    fieldAverages(projectId, filter, range.start, range.end),
+    fieldAverages(projectId, filter, range.previousStart, range.previousEnd),
     series(projectId, filter, granularity),
     byItem(projectId, filter),
   ]);
   const delta = {} as MetricsAverages;
-  for (const [key, , digits] of AVG_KEYS) {
+  for (const [key, , digits] of LAB_AVG_KEYS) {
     const c = current.raw[key];
     const p = previous.raw[key];
     delta[key] = c === null || p === null ? null : round(c - p, digits);
+  }
+  // URL data and origin-wide data describe different things: no delta across scopes.
+  const sameScope = fieldCurrent.out.scope === fieldPrevious.out.scope;
+  const fieldDelta = {} as FieldDelta;
+  for (const [key, , digits] of FIELD_AVG_KEYS) {
+    const c = fieldCurrent.raw[key];
+    const p = fieldPrevious.raw[key];
+    fieldDelta[key] = !sameScope || c === null || p === null ? null : round(c - p, digits);
   }
   return {
     range: {
@@ -262,6 +340,12 @@ export async function getProjectMetrics(
     previous: { ...previous.out, runsCount: previous.count },
     delta,
     runsCount: current.count,
+    field: {
+      current: fieldCurrent.out,
+      previous: { ...fieldPrevious.out, runsCount: fieldPrevious.count },
+      delta: fieldDelta,
+      runsCount: fieldCurrent.count,
+    },
     granularity,
     series: points,
     byItem: items,

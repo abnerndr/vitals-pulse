@@ -135,8 +135,8 @@ describe('GET /api/projects/:slug/metrics', () => {
 
   it('averages SUCCESS runs only, computes delta vs previous period', async () => {
     // current 7d window
-    await run(itemA, 'MOBILE', 60, daysAgo(1), { lcpMs: 2000, cls: 0.1, inpMs: 200 });
-    await run(itemA, 'MOBILE', 80, daysAgo(2), { lcpMs: 3000, cls: 0.3, inpMs: 400 });
+    await run(itemA, 'MOBILE', 60, daysAgo(1), { lcpMs: 2000, cls: 0.1, fieldInpMs: 200 });
+    await run(itemA, 'MOBILE', 80, daysAgo(2), { lcpMs: 3000, cls: 0.3, fieldInpMs: 400 });
     await run(itemA, 'MOBILE', null, daysAgo(2)); // ERROR ignored
     // previous 7d window (7-14 days ago)
     await run(itemA, 'MOBILE', 50, daysAgo(9), { lcpMs: 4000 });
@@ -148,7 +148,7 @@ describe('GET /api/projects/:slug/metrics', () => {
     expect(body.current.performance).toBe(70);
     expect(body.current.lcpMs).toBe(2500);
     expect(body.current.cls).toBe(0.2);
-    expect(body.current.inpMs).toBe(300);
+    expect(body.current).not.toHaveProperty('inpMs'); // field data lives under `field`
     expect(body.previous.performance).toBe(50);
     expect(body.previous.runsCount).toBe(1);
     expect(body.delta.performance).toBe(20);
@@ -160,25 +160,127 @@ describe('GET /api/projects/:slug/metrics', () => {
     expect(body.series.map((s: { performance: number }) => s.performance)).toEqual([80, 60]);
   });
 
-  it('strategy and itemId filters', async () => {
-    await run(itemA, 'MOBILE', 40, daysAgo(1));
-    await run(itemA, 'DESKTOP', 90, daysAgo(1));
-    await run(itemB, 'MOBILE', 70, daysAgo(1));
+  it('never mixes strategies: "all" is treated as mobile', async () => {
+    await run(itemA, 'MOBILE', 40, daysAgo(1), { tbtMs: 100 });
+    await run(itemA, 'DESKTOP', 90, daysAgo(1), { tbtMs: 900 });
+    await run(itemB, 'MOBILE', 70, daysAgo(1), { tbtMs: 300 });
 
-    expect((await get('?strategy=all')).json().current.performance).toBeCloseTo(66.7, 1);
     expect((await get('?strategy=mobile')).json().current.performance).toBe(55);
+    expect((await get('?strategy=all')).json().current.performance).toBe(55);
     expect((await get('?strategy=desktop')).json().current.performance).toBe(90);
     const one = (await get(`?strategy=all&itemId=${itemA}`)).json();
-    expect(one.current.performance).toBe(65);
-    expect(one.runsCount).toBe(2);
+    expect(one.current.performance).toBe(40);
+    expect(one.runsCount).toBe(1);
     expect(one.byItem).toHaveLength(1);
+    expect(one.series.map((p: { performance: number }) => p.performance)).toEqual([40]);
 
     const all = (await get()).json();
     const byLabel = Object.fromEntries(
       all.byItem.map((i: { label: string }) => [i.label, i]),
-    ) as Record<string, { performance: number; runsCount: number }>;
-    expect(byLabel.A).toMatchObject({ performance: 65, runsCount: 2 });
-    expect(byLabel.B).toMatchObject({ performance: 70, runsCount: 1 });
+    ) as Record<string, { performance: number; tbtMs: number; runsCount: number }>;
+    expect(byLabel.A).toMatchObject({ performance: 40, tbtMs: 100, runsCount: 1 });
+    expect(byLabel.B).toMatchObject({ performance: 70, tbtMs: 300, runsCount: 1 });
+    expect(byLabel.A).not.toHaveProperty('inpMs');
+    const desktop = (await get('?strategy=desktop')).json();
+    expect(desktop.byItem.find((i: { label: string }) => i.label === 'A').tbtMs).toBe(900);
+  });
+
+  describe('field (CrUX) averages', () => {
+    it('uses only URL-scope runs when there are any', async () => {
+      await run(itemA, 'MOBILE', 50, daysAgo(1), { fieldScope: 'URL', fieldLcpMs: 2000 });
+      await run(itemA, 'MOBILE', 50, daysAgo(2), {
+        fieldScope: 'URL',
+        fieldLcpMs: 3000,
+        fieldCls: 0.12,
+      });
+      await run(itemB, 'MOBILE', 50, daysAgo(1), { fieldScope: 'ORIGIN', fieldLcpMs: 9000 });
+      await run(itemA, 'DESKTOP', 50, daysAgo(1), { fieldScope: 'URL', fieldLcpMs: 100 });
+
+      const body = (await get('?period=7d')).json();
+      expect(body.field.current).toEqual({
+        scope: 'URL',
+        lcpMs: 2500,
+        inpMs: null,
+        cls: 0.12,
+        fcpMs: null,
+        ttfbMs: null,
+      });
+      expect(body.field.runsCount).toBe(2);
+    });
+
+    it('without URL-scope runs, averages per origin and counts each origin once', async () => {
+      await run(itemA, 'MOBILE', 50, daysAgo(1), {
+        fieldScope: 'ORIGIN',
+        fieldLcpMs: 4000,
+        analyzedUrl: 'https://a.test/x',
+      });
+      await run(itemA, 'MOBILE', 50, daysAgo(2), {
+        fieldScope: 'ORIGIN',
+        fieldLcpMs: 4000,
+        analyzedUrl: 'https://a.test/x',
+      });
+      await run(itemB, 'MOBILE', 50, daysAgo(1), {
+        fieldScope: 'ORIGIN',
+        fieldLcpMs: 4000,
+        analyzedUrl: 'https://a.test/y',
+      });
+      await run(itemB, 'MOBILE', 50, daysAgo(2), {
+        fieldScope: 'ORIGIN',
+        fieldLcpMs: 2000,
+        analyzedUrl: 'https://b.test/',
+      });
+
+      const body = (await get('?period=7d')).json();
+      expect(body.field.current).toMatchObject({ scope: 'ORIGIN', lcpMs: 3000 });
+      expect(body.field.runsCount).toBe(4);
+    });
+
+    it('ignores older runs without a field scope', async () => {
+      await run(itemA, 'MOBILE', 50, daysAgo(1), { fieldInpMs: 300, fieldLcpMs: 2000 });
+      const body = (await get('?period=7d')).json();
+      expect(body.field.current).toEqual({
+        scope: null,
+        lcpMs: null,
+        inpMs: null,
+        cls: null,
+        fcpMs: null,
+        ttfbMs: null,
+      });
+      expect(body.field.runsCount).toBe(0);
+      expect(body.field.delta.lcpMs).toBeNull();
+    });
+
+    it('delta is current - previous; null when a side is missing or the scopes differ', async () => {
+      await run(itemA, 'MOBILE', 50, daysAgo(1), {
+        fieldScope: 'URL',
+        fieldLcpMs: 2000,
+        fieldInpMs: 150,
+      });
+      await run(itemA, 'MOBILE', 50, daysAgo(9), {
+        fieldScope: 'URL',
+        fieldLcpMs: 2600,
+        fieldInpMs: null,
+      });
+      const body = (await get('?period=7d')).json();
+      expect(body.field.delta.lcpMs).toBe(-600);
+      expect(body.field.delta.inpMs).toBeNull();
+      expect(body.field.previous).toMatchObject({ scope: 'URL', lcpMs: 2600, runsCount: 1 });
+
+      // Origin-wide data is not comparable with URL data.
+      await prisma.pagespeedRun.updateMany({
+        where: { executedAt: { lt: daysAgo(8) } },
+        data: { fieldScope: 'ORIGIN' },
+      });
+      const mixed = (await get('?period=7d')).json();
+      expect(mixed.field.previous.scope).toBe('ORIGIN');
+      expect(mixed.field.delta).toEqual({
+        lcpMs: null,
+        inpMs: null,
+        cls: null,
+        fcpMs: null,
+        ttfbMs: null,
+      });
+    });
   });
 
   it('groups by week for 90d and by month for 365d (America/Sao_Paulo buckets)', async () => {

@@ -21,7 +21,7 @@ import type {
 } from '@vitalspulse/shared';
 import { api, isApiError, normalizeError } from '@/lib/api';
 import { invalidateDashboard } from '@/lib/queries/dashboard';
-import { PROJECTS_KEY, projectItemsKey, projectKey } from '@/lib/queries/projects';
+import { isInFlight, PROJECTS_KEY, projectItemsKey, projectKey } from '@/lib/queries/projects';
 
 /** Invalidates everything that depends on the project's items/runs (detail, items, metrics, sidebar, dashboard). */
 function invalidateProjectData(queryClient: QueryClient, slug: string) {
@@ -94,7 +94,10 @@ export function usePendingToggles(): Map<string, boolean> {
   return new Map(pending.map((v) => [v.id, v.isActive]));
 }
 
-/** POST /api/items/:id/run: on 202 the item is shown as RUNNING right away; polling does the rest. */
+/**
+ * POST /api/items/:id/run: the item shows "Na fila" right away (a running item stays RUNNING);
+ * polling takes over from there. Repeated clicks reuse the waiting run (still 202).
+ */
 export function useRunItem(slug: string) {
   const queryClient = useQueryClient();
   const key = projectItemsKey(slug);
@@ -102,37 +105,39 @@ export function useRunItem(slug: string) {
     mutationFn: async (id: string) => {
       await api.post(`/api/items/${id}/run`);
     },
-    onSuccess: async (_data, id) => {
-      // An in-flight items fetch started before the run would land after this and restore the old
-      // status: cancel it first, then show RUNNING (polling takes over from here).
+    onMutate: async (id) => {
+      // An in-flight items fetch started before the click would land after this and restore the
+      // old status: cancel it first.
       await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<ItemWithRuns[]>(key);
       queryClient.setQueryData<ItemWithRuns[]>(key, (old) =>
-        old?.map((i) => (i.id === id ? { ...i, lastStatus: 'RUNNING' } : i)),
+        old?.map((i) =>
+          i.id === id && i.lastStatus !== 'RUNNING' ? { ...i, lastStatus: 'QUEUED' } : i,
+        ),
       );
-      toast.info('Coleta iniciada. Isso pode levar até um minuto.');
+      return { previous };
     },
-    onError: (error) => {
-      const err = normalizeError(error);
-      if (err.status === 409) {
-        toast.warning('Já existe uma execução em andamento');
-        // Someone else started it: make sure the row shows RUNNING and polling kicks in.
-        void queryClient.invalidateQueries({ queryKey: key });
-      } else {
-        toast.error(err.message || 'Não foi possível iniciar a coleta');
-      }
+    onSuccess: () => {
+      toast.info('Coleta na fila. Ela roda assim que o site estiver livre.');
     },
+    onError: (error, _id, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      toast.error(normalizeError(error).message || 'Não foi possível iniciar a coleta');
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   });
 }
 
 /**
- * Watches the items list: when an item goes RUNNING -> SUCCESS/ERROR it toasts and invalidates the
+ * Watches the items list: when an item goes QUEUED/RUNNING -> SUCCESS/ERROR it toasts and invalidates the
  * metrics/dashboard/sidebar so the overview reflects the new run. Mounted once, at the project level
  * (the Items tab can be unmounted while a run finishes).
  */
 export function useRunCompletionWatcher(slug: string, items: ItemWithRuns[] | undefined) {
   const queryClient = useQueryClient();
-  // id -> lastRunAt seen when the item was first observed RUNNING. A run is only finished once the
-  // item is no longer RUNNING AND lastRunAt moved (a stale refetch of the old state changes neither).
+  // id -> lastRunAt seen when the item was first observed QUEUED/RUNNING. A run is only finished once
+  // the item has nothing in flight AND lastRunAt moved (a stale refetch of the old state changes
+  // neither). Several queued collections in a row toast once, when the last one ends.
   const running = useRef<Map<string, string | null>>(new Map());
   useEffect(() => {
     if (!items) return;
@@ -140,7 +145,7 @@ export function useRunCompletionWatcher(slug: string, items: ItemWithRuns[] | un
     const ids = new Set(items.map((i) => i.id));
     for (const id of running.current.keys()) if (!ids.has(id)) running.current.delete(id);
     for (const item of items) {
-      if (item.lastStatus === 'RUNNING') {
+      if (isInFlight(item.lastStatus)) {
         if (!running.current.has(item.id)) running.current.set(item.id, item.lastRunAt);
       } else if (running.current.has(item.id) && running.current.get(item.id) !== item.lastRunAt) {
         running.current.delete(item.id);

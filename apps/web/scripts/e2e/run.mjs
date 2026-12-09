@@ -315,11 +315,14 @@ try {
   });
   await check(
     S4,
-    'Rodar Agora (PSI mock): RUNNING -> SUCCESS with Mobile/Desktop scores',
+    'Rodar Agora (PSI mock): QUEUED/RUNNING -> SUCCESS with Mobile/Desktop scores',
     async () => {
       const row = admin.getByTestId('items-table').getByTestId('item-row');
       await row.getByTestId('run-now').click();
-      await row.getByTestId('item-status').and(admin.locator('[data-status=RUNNING]')).waitFor();
+      await row
+        .getByTestId('item-status')
+        .and(admin.locator('[data-status=QUEUED], [data-status=RUNNING]'))
+        .waitFor();
       await admin
         .getByTestId('items-table')
         .locator('[data-testid=item-status][data-status=SUCCESS]')
@@ -343,11 +346,13 @@ try {
     await content.waitFor();
     assert.notEqual(await content.getAttribute('data-runs'), '0');
     assert.equal(await admin.getByTestId('score-gauge').count(), 4);
-    assert.ok((await admin.getByTestId('cwv-card').count()) >= 5);
+    // lab (5) + field (5) cards
+    assert.ok((await admin.getByTestId('cwv-card').count()) >= 10);
     // the displayed Performance gauge must equal the API average for the page's default filters
+    // (Mobile by default: scores are never averaged across strategies)
     const metrics = await api(
       'GET',
-      `/api/projects/${state.slug}/metrics?period=30d&strategy=all`,
+      `/api/projects/${state.slug}/metrics?period=30d&strategy=mobile`,
       {
         cookie: await cookieOf(adminCtx),
       },
@@ -371,9 +376,10 @@ try {
       const cookie = await cookieOf(adminCtx);
       const count = async (q) =>
         (await api('GET', `/api/projects/${state.slug}/metrics?${q}`, { cookie })).json.runsCount;
+      // Counts are per strategy (Mobile by default): the backdated DESKTOP run only shows on Desktop.
       const base7 = await count('period=7d');
-      const baseMobile = await count('period=90d&strategy=mobile');
-      assert.ok(base7 >= 2, `fresh run produced ${base7} runs`);
+      const baseDesktop = await count('period=90d&strategy=desktop');
+      assert.ok(base7 >= 1, `fresh run produced ${base7} mobile runs`);
       // backdated SUCCESS runs: -3d MOBILE, -20d DESKTOP, -60d MOBILE
       await withDb((db) =>
         db.query(
@@ -385,7 +391,7 @@ try {
           [state.itemId],
         ),
       );
-      const expected = { '7d': base7 + 1, '30d': base7 + 2, '90d': base7 + 3 };
+      const expected = { '7d': base7 + 1, '30d': base7 + 1, '90d': base7 + 2 };
       const P = `${WEB}/projects/${state.slug}`;
       await admin.goto(`${P}?period=30d`);
       const waitRuns = (n) =>
@@ -410,26 +416,29 @@ try {
       await waitRuns(expected['90d']);
       // strategy
       await admin.getByRole('combobox', { name: 'Estratégia' }).click();
-      await admin.getByRole('option', { name: 'Mobile' }).click();
-      await admin.waitForURL(/strategy=mobile/);
-      await waitRuns(baseMobile + 2);
-      assert.equal(await count('period=90d&strategy=mobile'), baseMobile + 2);
-      // custom range around the -20d run only
+      await admin.getByRole('option', { name: 'Desktop' }).click();
+      await admin.waitForURL(/strategy=desktop/);
+      await waitRuns(baseDesktop + 1);
+      assert.equal(await count('period=90d&strategy=desktop'), baseDesktop + 1);
+      // custom range around the -20d (Desktop) run only
       const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-      await admin.goto(`${P}?period=custom&start=${day(21)}&end=${day(19)}`);
+      await admin.goto(`${P}?period=custom&start=${day(21)}&end=${day(19)}&strategy=desktop`);
       await waitRuns(1);
       await admin.getByTestId('custom-range-trigger').click();
       await admin.getByRole('button', { name: 'Aplicar' }).waitFor();
       await admin.keyboard.press('Escape');
-      assert.equal(await count(`period=custom&startDate=${day(21)}&endDate=${day(19)}`), 1);
+      assert.equal(
+        await count(`period=custom&startDate=${day(21)}&endDate=${day(19)}&strategy=desktop`),
+        1,
+      );
       // reload keeps filters from the URL
-      await admin.goto(`${P}?period=90d&strategy=mobile`);
-      await waitRuns(baseMobile + 2);
+      await admin.goto(`${P}?period=90d&strategy=desktop`);
+      await waitRuns(baseDesktop + 1);
       assert.equal(
         await admin.getByRole('combobox', { name: 'Estratégia' }).textContent(),
-        'Mobile',
+        'Desktop',
       );
-      return `7d=${expected['7d']} 30d=${expected['30d']} 90d=${expected['90d']} mobile90d=${baseMobile + 2} custom=1`;
+      return `7d=${expected['7d']} 30d=${expected['30d']} 90d=${expected['90d']} desktop90d=${baseDesktop + 1} custom=1`;
     },
   );
 
@@ -522,16 +531,20 @@ try {
         assert.equal(summary.project.name, PROJECT);
         assert.equal(summary.period, '30d');
         assert.equal(summary.strategy, 'all');
-        const web = await api(
-          'GET',
-          `/api/projects/${state.slug}/metrics?period=30d&strategy=all`,
-          { cookie: await cookieOf(adminCtx) },
-        );
-        assert.equal(web.status, 200);
-        assert.equal(typeof summary.current.performance, 'number');
-        assert.ok(summary.runsCount >= 2, `runsCount ${summary.runsCount}`);
-        assert.equal(summary.runsCount, web.json.runsCount);
-        assert.equal(summary.current.performance, web.json.current.performance);
+        // "all" = Mobile and Desktop reported separately, each matching the web for that strategy
+        for (const strategy of ['mobile', 'desktop']) {
+          const web = await api(
+            'GET',
+            `/api/projects/${state.slug}/metrics?period=30d&strategy=${strategy}`,
+            { cookie: await cookieOf(adminCtx) },
+          );
+          assert.equal(web.status, 200);
+          const mine = summary.byStrategy[strategy];
+          assert.equal(typeof mine.lab.current.performance, 'number');
+          assert.ok(mine.runsCount >= 1, `${strategy} runsCount ${mine.runsCount}`);
+          assert.equal(mine.runsCount, web.json.runsCount);
+          assert.equal(mine.lab.current.performance, web.json.current.performance);
+        }
         assert.deepEqual(summary.items, { total: 1, active: 1 });
         const denied = await client.callTool({
           name: 'get_project_summary',

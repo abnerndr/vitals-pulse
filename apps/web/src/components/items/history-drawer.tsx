@@ -1,16 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, ExternalLink, Lightbulb } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Info, Lightbulb } from 'lucide-react';
 import {
   cwvStatus,
   pagespeedReportUrl,
-  tbtStatus,
+  labStatus,
   type CwvStatus,
   type ItemWithRuns,
   type MetricsStrategy,
   type RunResponse,
 } from '@vitalspulse/shared';
+import { scopeLabel } from '@/components/project/cwv-card-specs';
 import { ReportActions } from '@/components/report-actions';
 import { ScoreBadge } from '@/components/score-badge';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +32,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { normalizeError } from '@/lib/api';
-import { formatBytes, formatCls, formatDateTime, formatMs } from '@/lib/format';
+import { formatBytes, formatCls, formatDateTime, formatMs, formatScoreRange } from '@/lib/format';
 import { useItemRuns, type RunsPeriod } from '@/lib/queries/items';
 import { cn } from '@/lib/utils';
 
@@ -163,6 +164,21 @@ function HistoryBody({ item }: { item: ItemWithRuns }) {
 
 const STRATEGY_LABEL = { MOBILE: 'Mobile', DESKTOP: 'Desktop' } as const;
 
+/** Min/max performance of the run's samples; null for single-sample and older runs. */
+function runRange(run: RunResponse): { min: number; max: number } | null {
+  const scores = (run.samples ?? [])
+    .map((s) => s.performanceScore)
+    .filter((v): v is number => v !== null);
+  if (scores.length < 2) return null;
+  return { min: Math.min(...scores), max: Math.max(...scores) };
+}
+
+/** Cron runs that waited in the queue: scheduled and executed more than 5 minutes apart. */
+function scheduleDrift(run: RunResponse): boolean {
+  if (!run.scheduledFor) return false;
+  return Date.parse(run.executedAt) - Date.parse(run.scheduledFor) > 5 * 60_000;
+}
+
 function Metric({
   value,
   status,
@@ -227,9 +243,8 @@ function RunsTable({
               'BP',
               'SEO',
               'LCP',
-              'INP',
-              'CLS',
               'TBT',
+              'CLS',
               'Duração',
               'PageSpeed',
             ].map((h) => (
@@ -299,8 +314,19 @@ function RunRows({
             {r.status === 'SUCCESS' ? 'Sucesso' : 'Erro'}
           </Badge>
         </td>
-        <td className="px-1.5 py-1.5">
-          <ScoreBadge score={r.performanceScore} />
+        <td className="px-1.5 py-1.5 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1">
+            <ScoreBadge score={r.performanceScore} />
+            {runRange(r) ? (
+              <span
+                className="text-muted-foreground font-mono text-xs tabular-nums"
+                title={`Mediana de ${r.sampleCount} execuções`}
+                data-testid="run-score-range"
+              >
+                {formatScoreRange(runRange(r))}
+              </span>
+            ) : null}
+          </span>
         </td>
         <td className="px-1.5 py-1.5">
           <ScoreBadge score={r.accessibilityScore} />
@@ -312,16 +338,25 @@ function RunRows({
           <ScoreBadge score={r.seoScore} />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.lcpMs} status={cwvStatus('LCP', r.lcpMs)} text={formatMs(r.lcpMs)} />
+          <Metric
+            value={r.lcpMs}
+            status={labStatus('LCP', r.lcpMs, r.strategy)}
+            text={formatMs(r.lcpMs)}
+          />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.inpMs} status={cwvStatus('INP', r.inpMs)} text={formatMs(r.inpMs)} />
+          <Metric
+            value={r.tbtMs}
+            status={labStatus('TBT', r.tbtMs, r.strategy)}
+            text={formatMs(r.tbtMs)}
+          />
         </td>
         <td className="px-1.5 py-1.5">
-          <Metric value={r.cls} status={cwvStatus('CLS', r.cls)} text={formatCls(r.cls)} />
-        </td>
-        <td className="px-1.5 py-1.5">
-          <Metric value={r.tbtMs} status={tbtStatus(r.tbtMs)} text={formatMs(r.tbtMs)} />
+          <Metric
+            value={r.cls}
+            status={labStatus('CLS', r.cls, r.strategy)}
+            text={formatCls(r.cls)}
+          />
         </td>
         <td className="px-1.5 py-1.5 font-mono text-xs whitespace-nowrap tabular-nums">
           {formatMs(r.durationMs)}
@@ -332,7 +367,7 @@ function RunRows({
       </tr>
       {r.status === 'ERROR' && r.errorMessage ? (
         <tr data-testid="run-error-row">
-          <td colSpan={14} className="px-1.5 pb-2">
+          <td colSpan={13} className="px-1.5 pb-2">
             <div className="text-score-poor flex items-start gap-1.5 text-xs">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               <span>{r.errorMessage}</span>
@@ -344,19 +379,174 @@ function RunRows({
   );
 }
 
+function DetailMetric({
+  label,
+  value,
+  status,
+  text,
+}: {
+  label: string;
+  value: number | null;
+  status: CwvStatus | null;
+  text: string;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd>
+        <Metric value={value} status={status} text={text} />
+      </dd>
+    </div>
+  );
+}
+
+function RunMeasurements({ run }: { run: RunResponse }) {
+  const scope = scopeLabel(run.fieldScope);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2" data-testid="run-measurements">
+      <div className="space-y-2 rounded-lg border p-3">
+        <h4 className="text-xs font-semibold">Laboratório (Lighthouse)</h4>
+        <dl className="space-y-1">
+          <DetailMetric
+            label="LCP"
+            value={run.lcpMs}
+            status={labStatus('LCP', run.lcpMs, run.strategy)}
+            text={formatMs(run.lcpMs)}
+          />
+          <DetailMetric
+            label="TBT"
+            value={run.tbtMs}
+            status={labStatus('TBT', run.tbtMs, run.strategy)}
+            text={formatMs(run.tbtMs)}
+          />
+          <DetailMetric
+            label="CLS"
+            value={run.cls}
+            status={labStatus('CLS', run.cls, run.strategy)}
+            text={formatCls(run.cls)}
+          />
+          <DetailMetric
+            label="FCP"
+            value={run.fcpMs}
+            status={labStatus('FCP', run.fcpMs, run.strategy)}
+            text={formatMs(run.fcpMs)}
+          />
+          <DetailMetric
+            label="Speed Index"
+            value={run.speedIndexMs}
+            status={labStatus('SI', run.speedIndexMs, run.strategy)}
+            text={formatMs(run.speedIndexMs)}
+          />
+        </dl>
+      </div>
+      <div className="space-y-2 rounded-lg border p-3" data-testid="run-field">
+        <div className="flex items-center gap-2">
+          <h4 className="text-xs font-semibold">Usuários reais (CrUX, 28 dias)</h4>
+          <Badge
+            variant="secondary"
+            className={cn('border-0', !scope && 'text-muted-foreground')}
+            data-testid="run-field-scope"
+          >
+            {scope ?? 'Sem dados de campo'}
+          </Badge>
+        </div>
+        <dl className="space-y-1">
+          <DetailMetric
+            label="LCP"
+            value={run.fieldLcpMs}
+            status={cwvStatus('LCP', run.fieldLcpMs)}
+            text={formatMs(run.fieldLcpMs)}
+          />
+          <DetailMetric
+            label="INP"
+            value={run.fieldInpMs}
+            status={cwvStatus('INP', run.fieldInpMs)}
+            text={formatMs(run.fieldInpMs)}
+          />
+          <DetailMetric
+            label="CLS"
+            value={run.fieldCls}
+            status={cwvStatus('CLS', run.fieldCls)}
+            text={formatCls(run.fieldCls)}
+          />
+          <DetailMetric
+            label="FCP"
+            value={run.fieldFcpMs}
+            status={cwvStatus('FCP', run.fieldFcpMs)}
+            text={formatMs(run.fieldFcpMs)}
+          />
+          <DetailMetric
+            label="TTFB"
+            value={run.fieldTtfbMs}
+            status={cwvStatus('TTFB', run.fieldTtfbMs)}
+            text={formatMs(run.fieldTtfbMs)}
+          />
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+/** How the run was collected: samples, Lighthouse version, Google's analysis time, queue wait. */
+function RunInfo({ run }: { run: RunResponse }) {
+  const range = runRange(run);
+  const facts = [
+    run.sampleCount > 1
+      ? `Mediana de ${run.sampleCount} execuções${range ? ` (faixa ${formatScoreRange(range)})` : ''}`
+      : null,
+    run.lighthouseVersion ? `Lighthouse ${run.lighthouseVersion}` : null,
+    run.fetchTime ? `Analisado pelo Google às ${formatDateTime(run.fetchTime)}` : null,
+    run.scheduledFor && scheduleDrift(run)
+      ? `Agendada ${formatDateTime(run.scheduledFor)} · executada ${formatDateTime(run.executedAt)}`
+      : null,
+  ].filter((f): f is string => f !== null);
+  const warnings = run.runWarnings ?? [];
+  if (facts.length === 0 && warnings.length === 0) return null;
+  return (
+    <div className="space-y-1.5" data-testid="run-info">
+      {facts.length > 0 ? (
+        <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+          <Info className="size-3.5 shrink-0" aria-hidden />
+          {facts.map((f, i) => (
+            <span key={f}>
+              {i > 0 ? '· ' : ''}
+              {f}
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {warnings.length > 0 ? (
+        <ul className="space-y-1" data-testid="run-warnings" aria-label="Avisos do Lighthouse">
+          {warnings.map((w) => (
+            <li key={w} className="text-score-average flex items-start gap-1.5 text-xs">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              <span>{w}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function RunDetail({ run, fallbackUrl }: { run: RunResponse; fallbackUrl: string }) {
   const opportunities = run.opportunities ?? [];
   const href = pageSpeedHref(run, fallbackUrl);
   return (
     <section aria-labelledby="run-detail-title" className="space-y-3" data-testid="run-detail">
       <div className="flex flex-wrap items-center gap-2">
-        <Lightbulb className="text-muted-foreground size-4" aria-hidden />
         <h3 id="run-detail-title" className="text-sm font-semibold">
-          Oportunidades do Lighthouse
+          Detalhes da execução
         </h3>
         <span className="text-muted-foreground text-xs">
           {STRATEGY_LABEL[run.strategy]} · {formatDateTime(run.executedAt)}
         </span>
+      </div>
+      <RunInfo run={run} />
+      {run.status === 'SUCCESS' ? <RunMeasurements run={run} /> : null}
+      <div className="flex items-center gap-2">
+        <Lightbulb className="text-muted-foreground size-4" aria-hidden />
+        <h4 className="text-sm font-semibold">Oportunidades do Lighthouse</h4>
       </div>
       {href ? (
         <p className="text-xs break-all">

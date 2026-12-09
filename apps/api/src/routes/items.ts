@@ -15,17 +15,17 @@ import {
   pagespeedReportUrl,
   type Opportunity,
   type RunResponse,
+  type RunSample,
 } from '@vitalspulse/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import type { PagespeedRun } from '../generated/prisma/client.js';
+import type { MonitoredItem, PagespeedRun } from '../generated/prisma/client.js';
 import { findProjectForUser, isPlatformAdmin } from '../lib/access.js';
 import { HttpError } from '../lib/http-error.js';
 import { prisma } from '../lib/prisma.js';
 import { assertPublicHttpUrl, type LookupFn } from '../lib/ssrf.js';
 import { parseWith } from '../lib/validate.js';
 import type { AuthUser } from '../plugins/auth.js';
-import type { Runner } from '../services/pagespeed/runner.js';
 import { withLatestRuns } from '../services/items.js';
 import { resolveRange } from '../services/metrics.js';
 import {
@@ -34,16 +34,21 @@ import {
   nextRuns,
   summarizeCron,
 } from '../services/schedule-summary.js';
+import type { CollectQueue } from '../services/queue/queue.js';
 import type { CronScheduler } from '../services/scheduler.js';
 
 export interface ItemRoutesOptions {
-  runner: Runner;
+  /** Collect queue for "Rodar agora" and the queued counts; without it manual runs answer 503. */
+  queue?: CollectQueue | undefined;
   scheduler?: CronScheduler | undefined;
   /** DNS lookup override for the SSRF guard (tests). */
   lookup?: LookupFn | undefined;
 }
 
 const NOT_FOUND = 'Item não encontrado';
+const QUEUE_UNAVAILABLE = 'Fila indisponível, tente novamente em instantes';
+
+const jsonArray = <T>(v: unknown): T[] | null => (Array.isArray(v) ? (v as T[]) : null);
 
 function toRun(r: PagespeedRun): RunResponse {
   return {
@@ -59,19 +64,28 @@ function toRun(r: PagespeedRun): RunResponse {
     bestPracticesScore: r.bestPracticesScore,
     seoScore: r.seoScore,
     lcpMs: r.lcpMs,
-    inpMs: r.inpMs,
+    fieldInpMs: r.fieldInpMs,
     cls: r.cls,
     fcpMs: r.fcpMs,
-    ttfbMs: r.ttfbMs,
+    serverResponseMs: r.serverResponseMs,
     speedIndexMs: r.speedIndexMs,
     tbtMs: r.tbtMs,
     cruxOverallCategory: r.cruxOverallCategory,
-    opportunities: Array.isArray(r.opportunitiesJson)
-      ? (r.opportunitiesJson as unknown as Opportunity[])
-      : null,
+    opportunities: jsonArray<Opportunity>(r.opportunitiesJson),
     durationMs: r.durationMs,
     analyzedUrl: r.analyzedUrl,
     pagespeedUrl: r.analyzedUrl ? pagespeedReportUrl(r.analyzedUrl, r.strategy) : null,
+    fieldLcpMs: r.fieldLcpMs,
+    fieldCls: r.fieldCls,
+    fieldFcpMs: r.fieldFcpMs,
+    fieldTtfbMs: r.fieldTtfbMs,
+    fieldScope: r.fieldScope,
+    scheduledFor: r.scheduledFor?.toISOString() ?? null,
+    sampleCount: r.sampleCount,
+    samples: jsonArray<RunSample>(r.samplesJson),
+    lighthouseVersion: r.lighthouseVersion,
+    fetchTime: r.fetchTime?.toISOString() ?? null,
+    runWarnings: jsonArray<string>(r.runWarnings),
     executedAt: r.executedAt.toISOString(),
   };
 }
@@ -97,7 +111,7 @@ const runsQuerySchema = z
   .superRefine(refineCustomPeriod);
 
 export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opts) => {
-  const { runner, scheduler, lookup } = opts;
+  const { queue, scheduler, lookup } = opts;
   // The DB write is already committed: a scheduler failure must not turn it into a 500.
   const syncScheduler = (fn: (s: CronScheduler) => void) => {
     if (!scheduler) return;
@@ -106,6 +120,18 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
     } catch (err) {
       app.log.error({ err }, 'cron scheduler sync failed');
     }
+  };
+  // Queue counts are decoration: while Redis is down the list still answers (counts 0).
+  const withRuns = async (items: MonitoredItem[]) => {
+    let pending: Map<string, number> | undefined;
+    if (queue && items.length > 0) {
+      try {
+        pending = await queue.pendingCounts(items.map((i) => i.id));
+      } catch (err) {
+        app.log.warn({ err }, 'queue counts unavailable');
+      }
+    }
+    return withLatestRuns(items, pending);
   };
   // Any authenticated user (ADMIN and MEMBER) may manage items (spec §3.4).
   const auth = { preHandler: [app.requireAuth] };
@@ -127,7 +153,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
       where: { projectId: project.id },
       orderBy: { createdAt: 'asc' },
     });
-    return { items: await withLatestRuns(items) };
+    return { items: await withRuns(items) };
   });
 
   app.post<{ Params: { slug: string } }>(
@@ -155,7 +181,7 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
         },
       });
       syncScheduler((sc) => sc.upsert(item));
-      const [full] = await withLatestRuns([item]);
+      const [full] = await withRuns([item]);
       return reply.code(201).send({ item: full });
     },
   );
@@ -167,7 +193,10 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
     const cronExpression = patch.cronExpression ?? current.cronExpression;
     const timezone = patch.timezone ?? current.timezone;
     const isActive = patch.isActive ?? current.isActive;
-    const scheduleChanged = patch.cronExpression !== undefined || patch.timezone !== undefined;
+    // Compared by value: the web form sends the unchanged schedule on every edit.
+    const scheduleChanged =
+      (patch.cronExpression !== undefined && patch.cronExpression !== current.cronExpression) ||
+      (patch.timezone !== undefined && patch.timezone !== current.timezone);
     if (scheduleChanged) checkSchedule(cronExpression, timezone);
     if (patch.url !== undefined) await assertPublicHttpUrl(patch.url, { lookup });
 
@@ -176,11 +205,15 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
       data: {
         ...patch,
         ...(scheduleChanged ? { scheduleSummary: summarizeCron(cronExpression, timezone) } : {}),
-        nextRunAt: isActive ? (nextRuns(cronExpression, timezone, 1)[0] ?? null) : null,
+        // A past nextRunAt marks ticks missed during an outage (reconcile enqueues them): only a new
+        // schedule or a pause/resume resets it.
+        ...(scheduleChanged || isActive !== current.isActive
+          ? { nextRunAt: isActive ? (nextRuns(cronExpression, timezone, 1)[0] ?? null) : null }
+          : {}),
       },
     });
     syncScheduler((sc) => sc.upsert(item));
-    const [full] = await withLatestRuns([item]);
+    const [full] = await withRuns([item]);
     return { item: full };
   });
 
@@ -191,17 +224,20 @@ export const itemRoutes: FastifyPluginAsync<ItemRoutesOptions> = async (app, opt
     return reply.code(204).send();
   });
 
-  // Manual run: pre-checks (404/400/409) are synchronous; the 15-40s PSI work continues in the
-  // background and the web polls the item (lastStatus RUNNING -> SUCCESS/ERROR).
+  // Manual run: 404/400 are synchronous; the collection itself goes through the queue (one per
+  // site at a time) and the web polls the item (QUEUED -> RUNNING -> SUCCESS/ERROR). Repeated
+  // clicks while one is waiting reuse it (still 202).
   app.post<{ Params: { id: string } }>('/api/items/:id/run', auth, async (request, reply) => {
-    const itemId = request.params.id;
-    await loadItem(itemId, request.user);
-    // 404/400/409 surface here; once begin resolves the lock is held and lastStatus is RUNNING.
-    const { done } = await runner.begin(itemId, { trigger: 'MANUAL', userId: request.user.id });
-    done.catch((err: unknown) => {
-      request.log.error({ err, itemId }, 'manual run failed in background');
-    });
-    return reply.code(202).send({ status: 'RUNNING' } satisfies ManualRunResponse);
+    const item = await loadItem(request.params.id, request.user);
+    await assertPublicHttpUrl(item.url, { lookup });
+    if (!queue) throw new HttpError(503, QUEUE_UNAVAILABLE);
+    try {
+      await queue.enqueueManual(item.id, request.user.id);
+    } catch (err) {
+      request.log.error({ err, itemId: item.id }, 'manual run enqueue failed');
+      throw new HttpError(503, QUEUE_UNAVAILABLE);
+    }
+    return reply.code(202).send({ status: 'QUEUED' } satisfies ManualRunResponse);
   });
 
   app.get<{ Params: { id: string } }>('/api/items/:id/runs', auth, async (request) => {

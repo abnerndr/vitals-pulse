@@ -1,6 +1,6 @@
 # Deploy no Dokploy
 
-Guia para publicar o VitalsPulse (Postgres + API Fastify + Web Next.js) em um servidor com
+Guia para publicar o VitalsPulse (Postgres + Redis + API Fastify + Web Next.js) em um servidor com
 [Dokploy](https://dokploy.com), usando o `docker-compose.dokploy.yml` na raiz do repositório.
 
 ## Visão geral
@@ -8,14 +8,18 @@ Guia para publicar o VitalsPulse (Postgres + API Fastify + Web Next.js) em um se
 | Serviço    | Imagem / build            | Porta | Exposição                                                       |
 | :--------- | :------------------------ | :---- | :-------------------------------------------------------------- |
 | `postgres` | `postgres:16-alpine`      | 5432  | **Somente rede interna** (nenhuma porta publicada)              |
+| `redis`    | `redis:7-alpine`          | 6379  | **Somente rede interna** (nenhuma porta publicada), com senha   |
 | `api`      | `apps/api/Dockerfile`     | 3333  | `https://api-vitals.seudominio.com` (inclui `/mcp` e `/health`) |
 | `web`      | `apps/web/Dockerfile`     | 3000  | `https://vitals.seudominio.com`                                 |
 
-- Rede `internal`: `postgres`, `api` e `web`. Rede externa `dokploy-network` (já existe no
+- Rede `internal`: `postgres`, `redis`, `api` e `web`. Rede externa `dokploy-network` (já existe no
   Dokploy): apenas `api` e `web`, para o Traefik rotear os domínios.
 - O **web** fala com a **API pelo navegador** (Axios com cookie), então a API precisa de domínio
   público. `API_INTERNAL_URL` está reservada e **não é usada** pelo código atual; não configure.
-- Os crons (node-cron) rodam **dentro do processo da API** (veja [Réplica única](#réplica-única-obrigatória)).
+- Os crons (node-cron) rodam **dentro do processo da API** e só enfileiram as coletas. Uma fila
+  durável no Redis (BullMQ) executa as coletas, também dentro do processo da API, com no máximo 1
+  coleta por site por vez (veja [Réplica única](#réplica-única)).
+- O Redis grava em disco (AOF, volume `redis_data`): coletas na fila sobrevivem a redeploys.
 
 ## Pré-requisitos
 
@@ -43,6 +47,7 @@ nas obrigatórias: o deploy falha cedo, com mensagem clara, se alguma faltar.
 | `POSTGRES_PASSWORD`     |  Sim   | `openssl rand -hex 24`                 | Senha do Postgres. **Deve ser URL-safe** (veja o aviso abaixo).                                     |
 | `POSTGRES_USER`         |  Não   | `vitalspulse`                          | Usuário do Postgres.                                                                                |
 | `POSTGRES_DB`           |  Não   | `vitalspulse`                          | Nome do banco.                                                                                      |
+| `REDIS_PASSWORD`        |  Sim   | `openssl rand -hex 24`                 | Senha do Redis da fila. **Deve ser URL-safe** (o compose monta `REDIS_URL` com ela).                |
 | `JWT_SECRET`            |  Sim   | `openssl rand -base64 48`              | Segredo do JWT (mínimo 32 caracteres; o valor de exemplo `replace-with...` é recusado em produção). |
 | `WEB_ORIGIN`            |  Sim   | `https://vitals.seudominio.com`        | Origem exata do web (CORS com credenciais). Sem barra final.                                        |
 | `NEXT_PUBLIC_API_URL`   |  Sim   | `https://api-vitals.seudominio.com`    | URL pública da API vista pelo navegador. **Embutida no build** do web.                              |
@@ -50,7 +55,8 @@ nas obrigatórias: o deploy falha cedo, com mensagem clara, se alguma faltar.
 | `SEED_ADMIN_EMAIL`      | 1º deploy | `voce@seudominio.com`                  | E-mail do administrador inicial.                                                                    |
 | `SEED_ADMIN_PASSWORD`   | 1º deploy | (senha forte)                       | Senha do administrador inicial (bootstrap).                                                         |
 | `GOOGLE_PSI_API_KEY`    |  Não   | `AIza...`                              | Sem chave, a Google aplica uma cota compartilhada muito pequena (erros 429).                        |
-| `PSI_MAX_CONCURRENCY`   |  Não   | `2` (1 a 10)                           | Execuções PSI simultâneas.                                                                          |
+| `PSI_MAX_CONCURRENCY`   |  Não   | `4` (1 a 10)                           | Coletas simultâneas de sites diferentes. O mesmo site roda sempre 1 por vez.                        |
+| `PSI_SAMPLES_PER_RUN`   |  Não   | `3` (1 a 5)                            | Execuções do PageSpeed por estratégia em cada coleta; a mediana é a gravada. Multiplica o uso de cota. |
 | `PSI_REQUEST_TIMEOUT_MS`|  Não   | `60000`                                | Timeout por chamada ao PSI.                                                                         |
 | `TRUST_PROXY`           |  Não   | `1`                                    | Já `1` no compose (um proxy: o Traefik). Use o número de saltos, não `true`: `true` confia em qualquer `X-Forwarded-For` e permite forjar o IP (burlando o rate limit do login). Aceita `true`, `false` ou inteiro positivo; outro valor impede a API de iniciar. |
 | `COOKIE_DOMAIN`         |  Sim   | `.seudominio.com`                      | Domínio pai de web e API (veja o aviso abaixo).                                                     |
@@ -67,9 +73,10 @@ nas obrigatórias: o deploy falha cedo, com mensagem clara, se alguma faltar.
 > variáveis (o seed passa a ignorá-las). Se o banco estiver sem admin e as variáveis faltarem, o start falha
 > com mensagem clara.
 >
-> **Aviso: senha do Postgres.** O compose monta `DATABASE_URL` a partir de `POSTGRES_*`, inserindo
-> `POSTGRES_PASSWORD` **sem escapar** na URL. Use apenas letras e números (ex.: `openssl rand -hex 24`).
-> Caracteres como `@ : / ? # %` quebram a conexão (erro `P1013`/URL inválida).
+> **Aviso: senhas do Postgres e do Redis.** O compose monta `DATABASE_URL` a partir de `POSTGRES_*` e
+> `REDIS_URL` a partir de `REDIS_PASSWORD`, inserindo as senhas **sem escapar** na URL. Use apenas letras e
+> números (ex.: `openssl rand -hex 24`). Caracteres como `@ : / ? # %` quebram a conexão (erro
+> `P1013`/URL inválida no Postgres; falha de autenticação no Redis).
 >
 > `PSI_API_BASE_URL` **não** deve ser definida em produção (a API recusa subir com ela).
 > `NEXT_PUBLIC_API_URL` é embutida no JavaScript do web durante o build: ao mudá-la, faça novo deploy
@@ -110,20 +117,22 @@ node dist-seed/prisma/seed.js      # seed idempotente
 ## 5. Verificação de saúde
 
 ```bash
-curl -fsS https://api-vitals.seudominio.com/health        # {"status":"ok"} (503 se o banco estiver fora)
+curl -fsS https://api-vitals.seudominio.com/health        # {"status":"ok","redis":"up"} (503 se o banco estiver fora)
 curl -fsSI https://vitals.seudominio.com/login            # HTTP 200
 ```
 
-- `postgres`: `pg_isready`; `api`: `GET /health` (executa `SELECT 1` no banco); `web`: `GET /login`.
+- `postgres`: `pg_isready`; `redis`: `redis-cli ping` autenticado; `api`: `GET /health` (executa
+  `SELECT 1` no banco e informa o Redis no corpo; Redis fora **não** derruba a API, só atrasa as coletas,
+  que são recuperadas quando ele volta); `web`: `GET /login`.
 - Estado e logs dos containers na aba **Monitoring/Logs** do Dokploy.
 - Teste final: entre em `https://vitals.seudominio.com` com `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`,
   crie um projeto e um item, e rode uma coleta manual.
 
-## Réplica única (obrigatória)
+## Réplica única
 
-O `api` está com `deploy.replicas: 1` e **não deve ser escalado**. Os agendamentos (`node-cron`) rodam
-dentro de cada processo da API: com 2 ou mais réplicas, **cada job agendado do PageSpeed rodaria em duplicidade**
-(custo de cota e métricas duplicadas). Não use "Scale" no Dokploy para este serviço. Escalar o `web` é seguro.
+O `api` está com `deploy.replicas: 1`. Cada tick de cron vira um job na fila com id determinístico, então
+réplicas extras não duplicariam coletas, mas cada uma rodaria o próprio relógio de cron e a própria
+reconciliação sem ganho nenhum. Mantenha 1. Escalar o `web` é seguro.
 
 ## Atualização e rollback
 

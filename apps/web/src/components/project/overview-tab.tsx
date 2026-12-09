@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { normalizeError } from '@/lib/api';
 import { useProjectMetrics } from '@/lib/queries/projects';
-import type { ProjectFilters } from '@/lib/project-filters';
+import { gaugesCaption, type ProjectFilters } from '@/lib/project-filters';
 import { cn } from '@/lib/utils';
-import { CwvCards, CwvCardsSkeleton } from './cwv-cards';
+import { CwvCardsSkeleton, FieldCards, LabCards } from './cwv-cards';
 import { EvolutionChart } from './evolution-chart';
 import { FilterBar } from './filter-bar';
 import { ItemsComparisonChart } from './items-comparison-chart';
@@ -104,10 +104,10 @@ export function OverviewTab({
               próxima execução agendada.
             </p>
           ) : (
-            <p className="text-muted-foreground text-xs">
-              Baseado em <span className="font-mono tabular-nums">{data.runsCount}</span>{' '}
-              {data.runsCount === 1 ? 'coleta' : 'coletas'}; variação comparada ao período anterior
-              ({data.previous.runsCount} {data.previous.runsCount === 1 ? 'coleta' : 'coletas'}).
+            <p className="text-muted-foreground text-xs" data-testid="gauges-caption">
+              {gaugesCaption(data.runsCount, filters.strategy, filters.period)}; variação comparada
+              ao período anterior ({data.previous.runsCount}{' '}
+              {data.previous.runsCount === 1 ? 'coleta' : 'coletas'}).
             </p>
           )}
           <section
@@ -123,7 +123,12 @@ export function OverviewTab({
               />
             ))}
           </section>
-          <CwvCards current={data.current} delta={data.delta} />
+          <LabCards
+            current={data.current}
+            delta={data.delta}
+            strategy={filters.strategy === 'desktop' ? 'DESKTOP' : 'MOBILE'}
+          />
+          <FieldCards current={data.field.current} delta={data.field.delta} />
           <div className="grid gap-4 xl:grid-cols-2">
             <div className="min-w-0">
               <EvolutionChart series={data.series} granularity={data.granularity} />

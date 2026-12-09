@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createPsiClient, PsiError, type PsiAttempt } from '../src/services/pagespeed/client.js';
+import { createPsiClient, PsiError, type PsiAttempt } from '../../src/services/pagespeed/client.js';
 
-const fixture = readFileSync(new URL('./fixtures/psi-mobile.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../fixtures/psi-mobile.json', import.meta.url), 'utf8');
 const ok = () => new Response(fixture, { status: 200 });
 const status = (code: number, headers: Record<string, string> = {}, body = '{}') =>
   new Response(body, { status: code, headers });
